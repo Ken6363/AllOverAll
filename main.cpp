@@ -1,8 +1,12 @@
 #include <iostream>
 #include <SDL3/SDL.h>
+#include <SDL3/SDL_vulkan.h>
+#include <vulkan/vulkan.h>
+#include <vector>
 
 int main() {
-	SDL_Window* window = SDL_CreateWindow("AllOverAll", 1980, 1080, SDL_WINDOW_RESIZABLE);\
+	SDL_Init(SDL_INIT_VIDEO);
+	SDL_Window* window = SDL_CreateWindow("AllOverAll", 1980, 1080, SDL_WINDOW_RESIZABLE | SDL_WINDOW_VULKAN);
 	bool running = true;
 	SDL_Event event;
 	while (running) {

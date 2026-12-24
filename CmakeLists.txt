@@ -8,15 +8,10 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 include(FetchContent)
 
-FetchContent_Declare(
-	SDL3
-	GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
-	GIT_TAG release-3.2.28
-	GIT_SHALLOW TRUE
-)
+find_package(SDL3 CONFIG REQUIRED)
 
-FetchContent_MakeAvailable(SDL3)
+find_package(Vulkan REQUIRED)
 
 add_executable(AllOverAll main.cpp)
 
-target_link_libraries(AllOverAll PRIVATE SDL3::SDL3)
+target_link_libraries(AllOverAll PRIVATE SDL3::SDL3 Vulkan::Vulkan)
