@@ -9,6 +9,7 @@ int main() {
 	SDL_Window* window = SDL_CreateWindow("AllOverAll", 1980, 1080, SDL_WINDOW_RESIZABLE | SDL_WINDOW_VULKAN);
 	bool running = true;
 	SDL_Event event;
+	std::cout << "Hello, World!\n";
 	while (running) {
 		while (SDL_PollEvent(&event)) {
 			if (event.type == SDL_EVENT_QUIT) {
