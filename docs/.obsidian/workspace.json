@@ -11,13 +11,38 @@
             "id": "a526c4d131779423",
             "type": "leaf",
             "state": {
-              "type": "empty",
-              "state": {},
+              "type": "markdown",
+              "state": {
+                "file": "Journal/2026/Dec/Dec 23, 2026.md",
+                "mode": "source",
+                "source": false,
+                "backlinks": null,
+                "propertiesDisplay": null,
+                "inlineTitle": null
+              },
               "icon": "lucide-file",
-              "title": "New tab"
+              "title": "Dec 23, 2026"
+            }
+          },
+          {
+            "id": "ec2093a25a2f45bd",
+            "type": "leaf",
+            "state": {
+              "type": "markdown",
+              "state": {
+                "file": "Journal/2026/Dec/Dec 24, 2026.md",
+                "mode": "source",
+                "source": false,
+                "backlinks": null,
+                "propertiesDisplay": null,
+                "inlineTitle": null
+              },
+              "icon": "lucide-file",
+              "title": "Dec 24, 2026"
             }
           }
-        ]
+        ],
+        "currentTab": 1
       }
     ],
     "direction": "vertical"
@@ -184,14 +209,15 @@
       "bases:Create new base": false
     }
   },
-  "active": "a526c4d131779423",
+  "active": "ec2093a25a2f45bd",
   "lastOpenFiles": [
     "Journal/2026/Dec/Dec 23, 2026.md",
+    "Media/2026/Dec/DetectDevice.png",
+    "Journal/2026/Dec/Dec 24, 2026.md",
     "Journal/2026/Dec/Dec 22, 2026.md",
     "Media/2026/Dec/2026_12_22.png",
     "Media/2026/Dec",
     "Media/2026",
-    "Untitled.md",
     "Journal/2026/Dec",
     "Journal/2026",
     "Media/2026/Dec/ProgramWindow.png",
