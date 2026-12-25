@@ -27,6 +27,7 @@ void Application::window_init() {
 	return;
 }
 void Application::vulkan_init() {
+	// Info creation
 	uint32_t extensionCount = 0;
     const char* const* extensionNames = SDL_Vulkan_GetInstanceExtensions(&extensionCount);
 	
@@ -44,45 +45,46 @@ void Application::vulkan_init() {
 	createInfo.enabledExtensionCount = extensionCount;
 	createInfo.ppEnabledExtensionNames = extensionNames;
 	
+	// Instance creation
 	if (vkCreateInstance(&createInfo, nullptr, &instance) != VK_SUCCESS) {
 		std::cerr << "Failed to create Vulkan instance\n";
 		return;
 	}
 	
+	// Surface creation
 	if (!SDL_Vulkan_CreateSurface(window, instance, nullptr, &surface)) {
 		std::cerr << "Failed to create Vulkan surface: " << SDL_GetError() << '\n';
 		return;
 	}
 
+	// Physical Device
 	uint32_t deviceCount = 0;
-
 	if (vkEnumeratePhysicalDevices(instance, &deviceCount, nullptr) != VK_SUCCESS || deviceCount == 0) {
 	    std::cerr << "Failed to find Vulkan-compatible GPUs\n";
 	    return;
 	}
 
 	VkPhysicalDevice* devices = new VkPhysicalDevice[deviceCount];
-
 	if (vkEnumeratePhysicalDevices(instance, &deviceCount, devices) != VK_SUCCESS) {
 		std::cerr << "Failed to enumerate physical devices\n";
 		delete[] devices;
 		return;
 	}
-
+	
+	// selects the first discrete gpu
+	// add a better method of selecting gpu later
 	for (uint32_t i = 0; i < deviceCount; i++) {
 		VkPhysicalDeviceProperties properties{};
 		vkGetPhysicalDeviceProperties(devices[i], &properties);
-		
 		if (properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU) {
 			physicalDevice = devices[i];
 			break;
 		}
 	}
-	
+
 	if (physicalDevice == VK_NULL_HANDLE) {
 		physicalDevice = devices[0];
 	}
-
 	delete[] devices;
 	
 	VkPhysicalDeviceProperties deviceProperties{};
@@ -93,6 +95,17 @@ void Application::vulkan_init() {
 		<< VK_VERSION_MAJOR(deviceProperties.apiVersion) << "."
 		<< VK_VERSION_MINOR(deviceProperties.apiVersion) << "."
 		<< VK_VERSION_PATCH(deviceProperties.apiVersion) << '\n';
+	
+	// Queue Families
+	uint32_t graphicsQueueFamily = UINT32_MAX;
+	uint32_t presentQueueFamily = UINT32_MAX;
+	uint32_t queueFamilyCount = 0;
+	vkGetPhysicalDeviceQueueFamilyProperties(physicalDevice, &queueFamilyCount, nullptr);
+	VkQueueFamilyProperties* queueFamilies = new VkQueueFamilyProperties[queueFamilyCount];
+	vkGetPhysicalDeviceQueueFamilyProperties(physicalDevice, &queueFamilyCount, queueFamilies);
+	for (uint32_t i = 0; i < queueFamilyCount; i++) {
+
+	}
 }
 void Application::main_loop() {
 	bool running = true;
