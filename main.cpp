@@ -4,6 +4,13 @@
 #include <vulkan/vulkan.h>
 #include <vector>
 
+class Application {
+public:
+	void run() {
+
+	}
+};
+
 int main() {
 	SDL_Init(SDL_INIT_VIDEO);
 	SDL_Window* window = SDL_CreateWindow("AllOverAll", 1980, 1080, SDL_WINDOW_RESIZABLE | SDL_WINDOW_VULKAN);
@@ -11,9 +18,32 @@ int main() {
 	uint32_t extensionCount = 0;
     const char* const* extensionNames = SDL_Vulkan_GetInstanceExtensions(&extensionCount);
 
+	VkInstance instance;
 	VkApplicationInfo appInfo{};
+	
 	appInfo.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
+	appInfo.pApplicationName = "AllOverAll";
+	appInfo.applicationVersion = VK_MAKE_VERSION(0, 1, 0);
+	appInfo.pEngineName = "AllOverAll";
+	appInfo.engineVersion = VK_MAKE_VERSION(0, 1, 0);
 	appInfo.apiVersion = VK_API_VERSION_1_3;
+
+	VkInstanceCreateInfo createInfo{};
+	createInfo.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
+	createInfo.pApplicationInfo = &appInfo;
+	createInfo.enabledExtensionCount = extensionCount;
+	createInfo.ppEnabledExtensionNames = extensionNames;
+
+	if (vkCreateInstance(&createInfo, nullptr, &instance) != VK_SUCCESS) {
+		std::cerr << "Failed to create Vulkan instance\n";
+		return 1;
+	}
+
+	VkSurfaceKHR surface;
+	if (!SDL_Vulkan_CreateSurface(window, instance, nullptr, &surface)) {
+		std::cout << "Failed to create Vulkan surface: " << SDL_GetError() << '\n';
+		return 1;
+	}
 
 	bool running = true;
 	SDL_Event event;
@@ -26,6 +56,9 @@ int main() {
 		}
 	}
 	std::cout << "Goodbye, World!\n";
+
+	vkDestroySurfaceKHR(instance, surface, nullptr);
+	vkDestroyInstance(instance, nullptr);
 	SDL_DestroyWindow(window);
 	SDL_Quit();
 	return 0;
