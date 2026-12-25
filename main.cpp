@@ -20,6 +20,7 @@ private:
 	SDL_Window* window = nullptr;
 	VkInstance instance = VK_NULL_HANDLE;
 	VkSurfaceKHR surface = VK_NULL_HANDLE;
+	VkPhysicalDevice physicalDevice = VK_NULL_HANDLE;
 
 	void window_init() {
 		SDL_Init(SDL_INIT_VIDEO);
@@ -50,9 +51,49 @@ private:
 		}
 		
 		if (!SDL_Vulkan_CreateSurface(window, instance, nullptr, &surface)) {
-			std::cout << "Failed to create Vulkan surface: " << SDL_GetError() << '\n';
+			std::cerr << "Failed to create Vulkan surface: " << SDL_GetError() << '\n';
 			return;
 		}
+
+		uint32_t deviceCount = 0;
+
+		if (vkEnumeratePhysicalDevices(instance, &deviceCount, nullptr) != VK_SUCCESS || deviceCount == 0) {
+		    std::cerr << "Failed to find Vulkan-compatible GPUs\n";
+		    return;
+		}
+
+		VkPhysicalDevice* devices = new VkPhysicalDevice[deviceCount];
+
+		if (vkEnumeratePhysicalDevices(instance, &deviceCount, devices) != VK_SUCCESS) {
+			std::cerr << "Failed to enumerate physical devices\n";
+			delete[] devices;
+			return;
+		}
+
+		for (uint32_t i = 0; i < deviceCount; i++) {
+			VkPhysicalDeviceProperties properties{};
+			vkGetPhysicalDeviceProperties(devices[i], &properties);
+			
+			if (properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU) {
+				physicalDevice = devices[i];
+				break;
+			}
+		}
+		
+		if (physicalDevice == VK_NULL_HANDLE) {
+			physicalDevice = devices[0];
+		}
+
+		delete[] devices;
+		
+		VkPhysicalDeviceProperties deviceProperties{};
+		vkGetPhysicalDeviceProperties(physicalDevice, &deviceProperties);
+
+		std::cout << "GPU: " << deviceProperties.deviceName << '\n';
+		std::cout << "Vulkan API: "
+			<< VK_VERSION_MAJOR(deviceProperties.apiVersion) << "."
+			<< VK_VERSION_MINOR(deviceProperties.apiVersion) << "."
+			<< VK_VERSION_PATCH(deviceProperties.apiVersion) << '\n';
 	}
 
 	void main_loop() {
