@@ -100,11 +100,30 @@ void Application::vulkan_init() {
 	uint32_t graphicsQueueFamily = UINT32_MAX;
 	uint32_t presentQueueFamily = UINT32_MAX;
 	uint32_t queueFamilyCount = 0;
+
+	// builds array of queue familes
 	vkGetPhysicalDeviceQueueFamilyProperties(physicalDevice, &queueFamilyCount, nullptr);
 	VkQueueFamilyProperties* queueFamilies = new VkQueueFamilyProperties[queueFamilyCount];
 	vkGetPhysicalDeviceQueueFamilyProperties(physicalDevice, &queueFamilyCount, queueFamilies);
+	
+	// find graphics and presentation queue family
 	for (uint32_t i = 0; i < queueFamilyCount; i++) {
+		if (queueFamilies[i].queueFlags & VK_QUEUE_GRAPHICS_BIT) {
+			graphicsQueueFamily = i;
+		}
 
+		VkBool32 presentSupport = VK_FALSE;
+		if (vkGetPhysicalDeviceSurfaceSupportKHR(physicalDevice, graphicsQueueFamily, surface, &presentSupport) != VK_SUCCESS) {
+			std::cerr << "Failed to check presentation support";
+			delete[] queueFamilies;
+			return;
+		}
+		if (presentSupport) {
+			presentQueueFamily = i;
+		}
+		if (graphicsQueueFamily != UINT32_MAX && presentQueueFamily != UINT32_MAX) {
+			break;
+		}
 	}
 }
 void Application::main_loop() {
