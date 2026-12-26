@@ -111,8 +111,6 @@ void Application::physical_device_init() {
 }
 void Application::queue_families_init() {
 	// Queue Families
-	uint32_t graphicsQueueFamily = UINT32_MAX;
-	uint32_t presentQueueFamily = UINT32_MAX;
 	uint32_t queueFamilyCount = 0;
 
 	// builds array of queue familes
@@ -127,7 +125,7 @@ void Application::queue_families_init() {
 		}
 
 		VkBool32 presentSupport = VK_FALSE;
-		if (vkGetPhysicalDeviceSurfaceSupportKHR(physicalDevice, graphicsQueueFamily, surface, &presentSupport) != VK_SUCCESS) {
+		if (vkGetPhysicalDeviceSurfaceSupportKHR(physicalDevice, i, surface, &presentSupport) != VK_SUCCESS) {
 			std::cerr << "Failed to check presentation support";
 			delete[] queueFamilies;
 			return;
@@ -139,6 +137,15 @@ void Application::queue_families_init() {
 			break;
 		}
 	}
+	delete[] queueFamilies;
+
+	if (graphicsQueueFamily == UINT32_MAX || presentQueueFamily == UINT32_MAX) {
+		std::cerr << "Failed to find required queue families\n";
+		return;
+	}
+
+	std::cout << "Graphics queue family: " << graphicsQueueFamily << '\n';
+	std::cout << "Presentation queue family: " << presentQueueFamily << '\n';
 }
 void Application::device_init() {
 	// check device extensions
@@ -165,9 +172,8 @@ void Application::device_init() {
 		std::cerr << "GPU does not support the swapchain extension\n";
 		return;
 	}
-}
-void Application::queue_init() {
-	// queue create infos
+	// create device
+	// create queue info
 	float queuePriority = 1.0f;
 	VkDeviceQueueCreateInfo queueCreateInfos[2]{};
 	queueCreateInfos[0].sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
@@ -183,6 +189,28 @@ void Application::queue_init() {
 		queueCreateInfos[1].pQueuePriorities = &queuePriority;
 		queueCreateInfoCount = 2;
 	}
+
+	// device info
+	VkPhysicalDeviceFeatures deviceFeatures{};
+	const char* deviceExtensions[] = {VK_KHR_SWAPCHAIN_EXTENSION_NAME};
+
+	VkDeviceCreateInfo deviceCreateInfo{};
+	deviceCreateInfo.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
+	deviceCreateInfo.queueCreateInfoCount = queueCreateInfoCount;
+	deviceCreateInfo.pQueueCreateInfos = queueCreateInfos;
+	deviceCreateInfo.pEnabledFeatures = &deviceFeatures;
+	deviceCreateInfo.enabledExtensionCount = 1;
+	deviceCreateInfo.ppEnabledExtensionNames = deviceExtensions;
+
+	if (vkCreateDevice(physicalDevice, &deviceCreateInfo, nullptr, &device) != VK_SUCCESS) {
+		std::cerr << "Failed to create logical device\n";
+		return;
+	}
+}
+void Application::queue_init() {
+	vkGetDeviceQueue(device, graphicsQueueFamily, 0, &graphicsQueue);
+    vkGetDeviceQueue(device, presentQueueFamily, 0, &presentQueue);
+    std::cout << "Graphics and presentation queues retrieved\n";
 }
 
 void Application::main_loop() {
@@ -199,8 +227,10 @@ void Application::main_loop() {
 	std::cout << "Goodbye, World!\n";
 }
 void Application::clean_up() {
-	vkDestroySurfaceKHR(instance, surface, nullptr);
-	vkDestroyInstance(instance, nullptr);
+	if (device != VK_NULL_HANDLE) vkDestroyDevice(device, nullptr);
+	if (surface != VK_NULL_HANDLE) vkDestroySurfaceKHR(instance, surface, nullptr);
+	if (instance != VK_NULL_HANDLE) vkDestroyInstance(instance, nullptr);
+
 	SDL_DestroyWindow(window);
 	SDL_Quit();
 	return;
