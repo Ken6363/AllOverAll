@@ -1,3 +1,5 @@
+#include <iostream>
+#include <cstring>
 #include "Application.h"
 
 void Application::init() {
@@ -27,6 +29,14 @@ void Application::window_init() {
 	return;
 }
 void Application::vulkan_init() {
+	instance_init();
+	surface_init();
+	physical_device_init();
+	queue_families_init();
+	device_init();
+	queue_init();
+}
+void Application::instance_init() {
 	// Info creation
 	uint32_t extensionCount = 0;
     const char* const* extensionNames = SDL_Vulkan_GetInstanceExtensions(&extensionCount);
@@ -50,13 +60,15 @@ void Application::vulkan_init() {
 		std::cerr << "Failed to create Vulkan instance\n";
 		return;
 	}
-	
+}
+void Application::surface_init() {
 	// Surface creation
 	if (!SDL_Vulkan_CreateSurface(window, instance, nullptr, &surface)) {
 		std::cerr << "Failed to create Vulkan surface: " << SDL_GetError() << '\n';
 		return;
 	}
-
+}
+void Application::physical_device_init() {
 	// Physical Device
 	uint32_t deviceCount = 0;
 	if (vkEnumeratePhysicalDevices(instance, &deviceCount, nullptr) != VK_SUCCESS || deviceCount == 0) {
@@ -87,6 +99,7 @@ void Application::vulkan_init() {
 	}
 	delete[] devices;
 	
+	// get properties
 	VkPhysicalDeviceProperties deviceProperties{};
 	vkGetPhysicalDeviceProperties(physicalDevice, &deviceProperties);
 
@@ -95,7 +108,8 @@ void Application::vulkan_init() {
 		<< VK_VERSION_MAJOR(deviceProperties.apiVersion) << "."
 		<< VK_VERSION_MINOR(deviceProperties.apiVersion) << "."
 		<< VK_VERSION_PATCH(deviceProperties.apiVersion) << '\n';
-	
+}
+void Application::queue_families_init() {
 	// Queue Families
 	uint32_t graphicsQueueFamily = UINT32_MAX;
 	uint32_t presentQueueFamily = UINT32_MAX;
@@ -126,6 +140,51 @@ void Application::vulkan_init() {
 		}
 	}
 }
+void Application::device_init() {
+	// check device extensions
+	uint32_t extensionCount = 0;
+	vkEnumerateDeviceExtensionProperties(physicalDevice, nullptr, &extensionCount, nullptr);
+	VkExtensionProperties* availableExtensions = new VkExtensionProperties[extensionCount];
+	if (vkEnumerateDeviceExtensionProperties(physicalDevice, nullptr, &extensionCount, availableExtensions) != VK_SUCCESS) {
+	    std::cerr << "Failed to enumerate device extensions\n";
+	    delete[] availableExtensions;
+	    return;
+	}
+
+	// check swapchain support
+	bool swapchainSupported = false;
+	for (uint32_t i = 0; i < extensionCount; i++) {
+		if (strcmp(availableExtensions[i].extensionName, VK_KHR_SWAPCHAIN_EXTENSION_NAME) == 0) {
+			swapchainSupported = true;
+			break;
+		}  
+	}
+	delete[] availableExtensions;
+
+	if (!swapchainSupported) {
+		std::cerr << "GPU does not support the swapchain extension\n";
+		return;
+	}
+}
+void Application::queue_init() {
+	// queue create infos
+	float queuePriority = 1.0f;
+	VkDeviceQueueCreateInfo queueCreateInfos[2]{};
+	queueCreateInfos[0].sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
+	queueCreateInfos[0].queueFamilyIndex = graphicsQueueFamily;
+	queueCreateInfos[0].queueCount = 1;
+	queueCreateInfos[0].pQueuePriorities = &queuePriority;
+
+	uint32_t queueCreateInfoCount = 1;
+	if (graphicsQueueFamily != presentQueueFamily) {
+		queueCreateInfos[1].sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
+		queueCreateInfos[1].queueFamilyIndex = presentQueueFamily;
+		queueCreateInfos[1].queueCount = 1;
+		queueCreateInfos[1].pQueuePriorities = &queuePriority;
+		queueCreateInfoCount = 2;
+	}
+}
+
 void Application::main_loop() {
 	bool running = true;
 	SDL_Event event;

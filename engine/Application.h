@@ -1,4 +1,3 @@
-#include <iostream>
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_vulkan.h>
 #include <vulkan/vulkan.h>
@@ -10,12 +9,29 @@ public:
 	void clean();
 
 private:
+	// SDL
 	SDL_Window* window = nullptr;
+	void window_init();
+
+	// Vulkan
 	VkInstance instance = VK_NULL_HANDLE;
 	VkSurfaceKHR surface = VK_NULL_HANDLE;
 	VkPhysicalDevice physicalDevice = VK_NULL_HANDLE;
-	void window_init();
+	VkDevice device = VK_NULL_HANDLE;
+	VkQueue graphicsQueue = VK_NULL_HANDLE;
+	VkQueue presentQueue = VK_NULL_HANDLE;
+	uint32_t graphicsQueueFamily = UINT32_MAX;
+	uint32_t presentQueueFamily = UINT32_MAX;
+
+	// Vulkan initialization
 	void vulkan_init();
+	void instance_init();
+	void surface_init();
+	void physical_device_init();
+	void queue_families_init();
+	void device_init();
+	void queue_init();
+
 	void main_loop();
 	void clean_up();
 };
