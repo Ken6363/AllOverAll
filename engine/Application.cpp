@@ -1,5 +1,6 @@
 #include <iostream>
 #include <cstring>
+#include <algorithm>
 #include "Application.h"
 
 void Application::init() {
@@ -35,6 +36,7 @@ void Application::vulkan_init() {
 	queue_families_init();
 	device_init();
 	queue_init();
+	swapchain_init();
 }
 void Application::instance_init() {
 	// Info creation
@@ -211,6 +213,68 @@ void Application::queue_init() {
 	vkGetDeviceQueue(device, graphicsQueueFamily, 0, &graphicsQueue);
     vkGetDeviceQueue(device, presentQueueFamily, 0, &presentQueue);
     std::cout << "Graphics and presentation queues retrieved\n";
+}
+void Application::swapchain_init() {
+	// surface capabilities
+	VkSurfaceCapabilitiesKHR surfaceCapabilities{};
+	if (vkGetPhysicalDeviceSurfaceCapabilitiesKHR(physicalDevice, surface, &surfaceCapabilities) != VK_SUCCESS) {
+		std::cerr << "Failed to get surface capabilities\n";
+		return;
+	}
+	// surface formats
+	uint32_t formatCount = 0;
+	vkGetPhysicalDeviceSurfaceFormatsKHR(physicalDevice, surface, &formatCount, nullptr);
+	VkSurfaceFormatKHR* surfaceFormats = new VkSurfaceFormatKHR[formatCount];
+	if (vkGetPhysicalDeviceSurfaceFormatsKHR(physicalDevice, surface, &formatCount, surfaceFormats) != VK_SUCCESS) {
+		std::cerr << "Failed to get surface formats\n";
+		delete[] surfaceFormats;
+		return;
+	}
+	// presentation modes
+	uint32_t modeCount = 0;
+	vkGetPhysicalDeviceSurfacePresentModesKHR(physicalDevice, surface, &modeCount, nullptr);
+	VkPresentModeKHR* presentModes = new VkPresentModeKHR[modeCount];
+	if (vkGetPhysicalDeviceSurfacePresentModesKHR(physicalDevice, surface, &modeCount, presentModes) != VK_SUCCESS) {
+		std::cerr << "Failed to get presentation modes\n";
+		delete[] surfaceFormats;
+		delete[] presentModes;
+		return;
+	}
+
+	// setting surface format, presentation mode, swapchain extent
+	// surface format
+	surfaceFormat = surfaceFormats[0];
+	for (uint32_t i = 0; i < formatCount; i++) {
+		if (surfaceFormats[i].format == VK_FORMAT_B8G8R8A8_SRGB && surfaceFormats[i].colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR) {
+			surfaceFormat = surfaceFormats[i];
+			break;
+		}
+	}
+	// presentation mode, Mailbox if possible
+	for (uint32_t i = 0; i < modeCount; i++) {
+		if (presentModes[i] == VK_PRESENT_MODE_MAILBOX_KHR) {
+			presentMode = VK_PRESENT_MODE_MAILBOX_KHR;
+			break;
+		}
+	}
+	// swapchain extent
+	if (surfaceCapabilities.currentExtent.width != UINT32_MAX) {
+		swapchainExtent = surfaceCapabilities.currentExtent; // required extent
+	}
+	else {
+		int width, height;
+		SDL_GetWindowSizeInPixels(window, &width, &height);
+		swapchainExtent.width = std::clamp(static_cast<uint32_t>(width), surfaceCapabilities.minImageExtent.width, surfaceCapabilities.maxImageExtent.width);
+		swapchainExtent.height = std::clamp(static_cast<uint32_t>(height), surfaceCapabilities.minImageExtent.height, surfaceCapabilities.maxImageExtent.height);
+	}
+
+	std::cout << "Surface format: " << surfaceFormat.format << "\n";
+	std::cout << "Presentation mode: " << presentMode << "\n";
+	std::cout << "Swapchain extent: " << swapchainExtent.width << " x " << swapchainExtent.height << "\n";
+
+	// clean up
+	delete[] surfaceFormats;
+	delete[] presentModes;
 }
 
 void Application::main_loop() {

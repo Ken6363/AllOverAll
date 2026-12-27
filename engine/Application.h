@@ -17,11 +17,19 @@ private:
 	VkInstance instance = VK_NULL_HANDLE;
 	VkSurfaceKHR surface = VK_NULL_HANDLE;
 	VkPhysicalDevice physicalDevice = VK_NULL_HANDLE;
-	VkDevice device = VK_NULL_HANDLE;
+
 	VkQueue graphicsQueue = VK_NULL_HANDLE;
 	VkQueue presentQueue = VK_NULL_HANDLE;
+
+	VkDevice device = VK_NULL_HANDLE;
+
 	uint32_t graphicsQueueFamily = UINT32_MAX;
 	uint32_t presentQueueFamily = UINT32_MAX;
+	
+	VkSwapchainKHR swapchain = VK_NULL_HANDLE;
+	VkSurfaceFormatKHR surfaceFormat{};
+	VkPresentModeKHR presentMode = VK_PRESENT_MODE_FIFO_KHR;
+	VkExtent2D swapchainExtent{};
 
 	// Vulkan initialization
 	void vulkan_init();
@@ -31,6 +39,7 @@ private:
 	void queue_families_init();
 	void device_init();
 	void queue_init();
+	void swapchain_init();
 
 	void main_loop();
 	void clean_up();
