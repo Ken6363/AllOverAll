@@ -34,6 +34,8 @@ private:
 	VkImage* swapchainImages = nullptr;
 	uint32_t swapchainImageCount = 0;
 
+	VkImageView* swapchainImageViews = nullptr;
+
 	// Vulkan initialization
 	void vulkan_init();
 	
@@ -45,6 +47,7 @@ private:
 	void queue_init();
 	void swapchain_init();
 	void swapchain_image_init();
+	void image_views_init();
 
 	void main_loop();
 	void clean_up();

@@ -39,6 +39,7 @@ void Application::vulkan_init() {
 	queue_init();
 	swapchain_init();
 	swapchain_image_init();
+	image_views_init();
 }
 void Application::instance_init() {
 	// Info creation
@@ -323,7 +324,6 @@ void Application::swapchain_init() {
 	delete[] surfaceFormats;
 	delete[] presentModes;
 }
-
 void Application::swapchain_image_init() {
 	// get swapchain image count
 	if (vkGetSwapchainImagesKHR(device, swapchain, &swapchainImageCount, nullptr) != VK_SUCCESS) {
@@ -341,6 +341,26 @@ void Application::swapchain_image_init() {
 	}
 	std::cout << "Swapchain images: " << swapchainImageCount << "\n";
 }
+void Application::image_views_init() {
+	swapchainImageViews = new VkImageView[swapchainImageCount]{};
+	for (uint32_t i = 0; i < swapchainImageCount; i++) {
+		VkImageViewCreateInfo imageViewCreateInfo{};
+		imageViewCreateInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+		imageViewCreateInfo.image = swapchainImages[i];
+		imageViewCreateInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
+		imageViewCreateInfo.format = surfaceFormat.format;
+		imageViewCreateInfo.components = {VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY};
+		imageViewCreateInfo.subresourceRange = {.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .baseMipLevel = 0, .levelCount = 1, .baseArrayLayer = 0, .layerCount = 1};
+		if (vkCreateImageView(device, &imageViewCreateInfo, nullptr, &swapchainImageViews[i])) {
+			std::cerr << "Failed to create Swapchain image view\n";
+			for (uint32_t j = 0; j < i; j++) vkDestroyImageView(device, swapchainImageViews[j], nullptr);
+			delete[] swapchainImageViews;
+			swapchainImageViews = nullptr;
+			return;
+		}
+	}
+	std::cout << "Swapchain Image Views: " << swapchainImageCount << "\n";
+}
 
 void Application::main_loop() {
 	bool running = true;
@@ -356,6 +376,10 @@ void Application::main_loop() {
 	std::cout << "Goodbye, World!\n";
 }
 void Application::clean_up() {
+	if (swapchainImageViews != nullptr) {
+		for (uint32_t i = 0; i < swapchainImageCount; i++) if (swapchainImageViews[i] != VK_NULL_HANDLE) vkDestroyImageView(device, swapchainImageViews[i], nullptr);
+		delete[] swapchainImageViews;
+	}
 	if (swapchainImages != nullptr) delete[] swapchainImages;
 	if (swapchain != VK_NULL_HANDLE) vkDestroySwapchainKHR(device, swapchain, nullptr);
 	if (device != VK_NULL_HANDLE) vkDestroyDevice(device, nullptr);
