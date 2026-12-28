@@ -26,8 +26,9 @@ void Application::window_init() {
 	);
 	if (window == nullptr) {
 		std::cerr << "Failed to create window: " << SDL_GetError() << "\n";
+		return;
 	}
-	return;
+	std::cout << "Window created successfully\n";
 }
 void Application::vulkan_init() {
 	instance_init();
@@ -62,6 +63,7 @@ void Application::instance_init() {
 		std::cerr << "Failed to create Vulkan instance\n";
 		return;
 	}
+	std::cout << "Instance created successfully\n";
 }
 void Application::surface_init() {
 	// Surface creation
@@ -69,6 +71,7 @@ void Application::surface_init() {
 		std::cerr << "Failed to create Vulkan surface: " << SDL_GetError() << '\n';
 		return;
 	}
+	std::cout << "Surface created successfully\n";
 }
 void Application::physical_device_init() {
 	// Physical Device
@@ -208,6 +211,7 @@ void Application::device_init() {
 		std::cerr << "Failed to create logical device\n";
 		return;
 	}
+	std::cout << "Logical device created successfully\n";
 }
 void Application::queue_init() {
 	vkGetDeviceQueue(device, graphicsQueueFamily, 0, &graphicsQueue);
@@ -312,6 +316,7 @@ void Application::swapchain_init() {
 		delete[] presentModes;
 		return;
 	}
+	std::cout << "Swapchain created successfully\n";
 
 	// clean up
 	delete[] surfaceFormats;
