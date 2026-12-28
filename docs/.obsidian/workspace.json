@@ -13,6 +13,23 @@
             "state": {
               "type": "markdown",
               "state": {
+                "file": "Journal/2026/Dec/Dec 22, 2026.md",
+                "mode": "source",
+                "source": false,
+                "backlinks": null,
+                "propertiesDisplay": null,
+                "inlineTitle": null
+              },
+              "icon": "lucide-file",
+              "title": "Dec 22, 2026"
+            }
+          },
+          {
+            "id": "ec2093a25a2f45bd",
+            "type": "leaf",
+            "state": {
+              "type": "markdown",
+              "state": {
                 "file": "Journal/2026/Dec/Dec 23, 2026.md",
                 "mode": "source",
                 "source": false,
@@ -25,7 +42,7 @@
             }
           },
           {
-            "id": "ec2093a25a2f45bd",
+            "id": "9bede5f91f272063",
             "type": "leaf",
             "state": {
               "type": "markdown",
@@ -42,7 +59,7 @@
             }
           },
           {
-            "id": "9bede5f91f272063",
+            "id": "6a5f96fa63e41ea7",
             "type": "leaf",
             "state": {
               "type": "markdown",
@@ -57,9 +74,26 @@
               "icon": "lucide-file",
               "title": "Dec 25, 2026"
             }
+          },
+          {
+            "id": "9145b48538c64ef0",
+            "type": "leaf",
+            "state": {
+              "type": "markdown",
+              "state": {
+                "file": "Journal/2026/Dec/Dec 26, 2026.md",
+                "mode": "source",
+                "source": false,
+                "backlinks": null,
+                "propertiesDisplay": null,
+                "inlineTitle": null
+              },
+              "icon": "lucide-file",
+              "title": "Dec 26, 2026"
+            }
           }
         ],
-        "currentTab": 2
+        "currentTab": 4
       }
     ],
     "direction": "vertical"
@@ -226,15 +260,17 @@
       "bases:Create new base": false
     }
   },
-  "active": "9bede5f91f272063",
+  "active": "9145b48538c64ef0",
   "lastOpenFiles": [
-    "Journal/2026/Dec/Dec 24, 2026.md",
-    "Media/2026/Dec/QueueAndDevice.png",
-    "Media/2026/Dec/ProgramWindow.png",
+    "Media/2026/Dec/SwapchainSetup.png",
+    "Journal/2026/Dec/Dec 26, 2026.md",
     "Journal/2026/Dec/Dec 25, 2026.md",
-    "Journal/2026/Dec/Dec 23, 2026.md",
-    "Media/2026/Dec/DetectDevice.png",
+    "Media/2026/Dec/QueueAndDevice.png",
     "Journal/2026/Dec/Dec 22, 2026.md",
+    "Journal/2026/Dec/Dec 23, 2026.md",
+    "Journal/2026/Dec/Dec 24, 2026.md",
+    "Media/2026/Dec/ProgramWindow.png",
+    "Media/2026/Dec/DetectDevice.png",
     "Media/2026/Dec/2026_12_22.png",
     "Media/2026/Dec",
     "Media/2026",
