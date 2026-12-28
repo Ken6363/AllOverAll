@@ -38,6 +38,7 @@ void Application::vulkan_init() {
 	device_init();
 	queue_init();
 	swapchain_init();
+	swapchain_image_init();
 }
 void Application::instance_init() {
 	// Info creation
@@ -68,7 +69,7 @@ void Application::instance_init() {
 void Application::surface_init() {
 	// Surface creation
 	if (!SDL_Vulkan_CreateSurface(window, instance, nullptr, &surface)) {
-		std::cerr << "Failed to create Vulkan surface: " << SDL_GetError() << '\n';
+		std::cerr << "Failed to create Vulkan surface: " << SDL_GetError() << "\n";
 		return;
 	}
 	std::cout << "Surface created successfully\n";
@@ -108,11 +109,11 @@ void Application::physical_device_init() {
 	VkPhysicalDeviceProperties deviceProperties{};
 	vkGetPhysicalDeviceProperties(physicalDevice, &deviceProperties);
 
-	std::cout << "GPU: " << deviceProperties.deviceName << '\n';
+	std::cout << "GPU: " << deviceProperties.deviceName << "\n";
 	std::cout << "Vulkan API: "
 		<< VK_VERSION_MAJOR(deviceProperties.apiVersion) << "."
 		<< VK_VERSION_MINOR(deviceProperties.apiVersion) << "."
-		<< VK_VERSION_PATCH(deviceProperties.apiVersion) << '\n';
+		<< VK_VERSION_PATCH(deviceProperties.apiVersion) << "\n";
 }
 void Application::queue_families_init() {
 	// Queue Families
@@ -149,8 +150,8 @@ void Application::queue_families_init() {
 		return;
 	}
 
-	std::cout << "Graphics queue family: " << graphicsQueueFamily << '\n';
-	std::cout << "Presentation queue family: " << presentQueueFamily << '\n';
+	std::cout << "Graphics queue family: " << graphicsQueueFamily << "\n";
+	std::cout << "Presentation queue family: " << presentQueueFamily << "\n";
 }
 void Application::device_init() {
 	// check device extensions
@@ -323,6 +324,24 @@ void Application::swapchain_init() {
 	delete[] presentModes;
 }
 
+void Application::swapchain_image_init() {
+	// get swapchain image count
+	if (vkGetSwapchainImagesKHR(device, swapchain, &swapchainImageCount, nullptr) != VK_SUCCESS) {
+		std::cerr << "Failed to get Swapchain image count\n";
+		return;
+	}
+	swapchainImages = new VkImage[swapchainImageCount];
+	// get swapchain images
+	if (vkGetSwapchainImagesKHR(device, swapchain, &swapchainImageCount, swapchainImages) != VK_SUCCESS) {
+		std::cerr << "Failed to get Swapchain images\n";
+		delete[] swapchainImages;
+		swapchainImages = nullptr;
+		swapchainImageCount = 0;
+		return;
+	}
+	std::cout << "Swapchain images: " << swapchainImageCount << "\n";
+}
+
 void Application::main_loop() {
 	bool running = true;
 	SDL_Event event;
@@ -337,6 +356,7 @@ void Application::main_loop() {
 	std::cout << "Goodbye, World!\n";
 }
 void Application::clean_up() {
+	if (swapchainImages != nullptr) delete[] swapchainImages;
 	if (swapchain != VK_NULL_HANDLE) vkDestroySwapchainKHR(device, swapchain, nullptr);
 	if (device != VK_NULL_HANDLE) vkDestroyDevice(device, nullptr);
 	if (surface != VK_NULL_HANDLE) vkDestroySurfaceKHR(instance, surface, nullptr);

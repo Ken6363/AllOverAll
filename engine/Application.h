@@ -31,8 +31,12 @@ private:
 	VkPresentModeKHR presentMode = VK_PRESENT_MODE_FIFO_KHR;
 	VkExtent2D swapchainExtent{};
 
+	VkImage* swapchainImages = nullptr;
+	uint32_t swapchainImageCount = 0;
+
 	// Vulkan initialization
 	void vulkan_init();
+	
 	void instance_init();
 	void surface_init();
 	void physical_device_init();
@@ -40,6 +44,7 @@ private:
 	void device_init();
 	void queue_init();
 	void swapchain_init();
+	void swapchain_image_init();
 
 	void main_loop();
 	void clean_up();
