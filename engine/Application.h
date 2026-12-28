@@ -41,7 +41,7 @@ private:
 	void surface_init();
 	void physical_device_init();
 	void queue_families_init();
-	void device_init();
+	void logical_device_init();
 	void queue_init();
 	void swapchain_init();
 	void swapchain_image_init();

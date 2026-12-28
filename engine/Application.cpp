@@ -35,7 +35,7 @@ void Application::vulkan_init() {
 	surface_init();
 	physical_device_init();
 	queue_families_init();
-	device_init();
+	logical_device_init();
 	queue_init();
 	swapchain_init();
 	swapchain_image_init();
@@ -153,7 +153,7 @@ void Application::queue_families_init() {
 	std::cout << "Graphics queue family: " << graphicsQueueFamily << "\n";
 	std::cout << "Presentation queue family: " << presentQueueFamily << "\n";
 }
-void Application::device_init() {
+void Application::logical_device_init() {
 	// check device extensions
 	uint32_t extensionCount = 0;
 	vkEnumerateDeviceExtensionProperties(physicalDevice, nullptr, &extensionCount, nullptr);
