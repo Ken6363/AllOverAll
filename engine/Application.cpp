@@ -3,9 +3,10 @@
 #include <algorithm>
 #include "Application.h"
 
-void Application::init() {
-	window_init();
-	vulkan_init();
+bool Application::init() {
+	if (!window_init()) return false;
+	if (!vulkan_init()) return false;
+	return true;
 }
 void Application::run() {
 	main_loop();
@@ -14,10 +15,10 @@ void Application::clean() {
 	clean_up();
 }
 
-void Application::window_init() {
+bool Application::window_init() {
 	if (!SDL_Init(SDL_INIT_VIDEO)) {
 		std::cerr << "Failed to initialize SDL: " << SDL_GetError() << "\n";
-		return;
+		return false;
 	}
 	window = SDL_CreateWindow(
 		"AllOverAll",
@@ -26,68 +27,74 @@ void Application::window_init() {
 	);
 	if (window == nullptr) {
 		std::cerr << "Failed to create window: " << SDL_GetError() << "\n";
-		return;
+		return false;
 	}
 	std::cout << "Window created successfully\n";
+	return true;
 }
-void Application::vulkan_init() {
-	instance_init();
-	surface_init();
-	physical_device_init();
-	queue_families_init();
-	logical_device_init();
-	queue_init();
-	swapchain_init();
-	swapchain_image_init();
-	image_views_init();
+bool Application::vulkan_init() {
+	if (!instance_init()) return false;
+	if (!surface_init()) return false;
+	if (!physical_device_init()) return false;
+	if (!queue_families_init()) return false;
+	if (!logical_device_init()) return false;
+	if (!queue_init()) return false;
+	if (!swapchain_init()) return false;
+	if (!swapchain_image_init()) return false;
+	if (!image_views_init()) return false;
+	return true;
 }
-void Application::instance_init() {
+bool Application::instance_init() {
 	// Info creation
 	uint32_t extensionCount = 0;
     const char* const* extensionNames = SDL_Vulkan_GetInstanceExtensions(&extensionCount);
 	
-	VkApplicationInfo appInfo{};
-	appInfo.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
-	appInfo.pApplicationName = "AllOverAll";
-	appInfo.applicationVersion = VK_MAKE_VERSION(0, 1, 0);
-	appInfo.pEngineName = "AllOverAll";
-	appInfo.engineVersion = VK_MAKE_VERSION(0, 1, 0);
-	appInfo.apiVersion = VK_API_VERSION_1_3;
+	VkApplicationInfo appInfo = {
+		.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO,
+		.pApplicationName = "AllOverAll",
+		.applicationVersion = VK_MAKE_VERSION(0, 1, 0),
+		.pEngineName = "AllOverAll",
+		.engineVersion = VK_MAKE_VERSION(0, 1, 0),
+		.apiVersion = VK_API_VERSION_1_3
+	};
 
-	VkInstanceCreateInfo createInfo{};
-	createInfo.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
-	createInfo.pApplicationInfo = &appInfo;
-	createInfo.enabledExtensionCount = extensionCount;
-	createInfo.ppEnabledExtensionNames = extensionNames;
+	VkInstanceCreateInfo createInfo = {
+		.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,
+		.pApplicationInfo = &appInfo,
+		.enabledExtensionCount = extensionCount,
+		.ppEnabledExtensionNames = extensionNames
+	};
 	
 	// Instance creation
 	if (vkCreateInstance(&createInfo, nullptr, &instance) != VK_SUCCESS) {
 		std::cerr << "Failed to create Vulkan instance\n";
-		return;
+		return false;
 	}
 	std::cout << "Instance created successfully\n";
+	return true;
 }
-void Application::surface_init() {
+bool Application::surface_init() {
 	// Surface creation
 	if (!SDL_Vulkan_CreateSurface(window, instance, nullptr, &surface)) {
 		std::cerr << "Failed to create Vulkan surface: " << SDL_GetError() << "\n";
-		return;
+		return false;
 	}
 	std::cout << "Surface created successfully\n";
+	return true;
 }
-void Application::physical_device_init() {
+bool Application::physical_device_init() {
 	// Physical Device
 	uint32_t deviceCount = 0;
 	if (vkEnumeratePhysicalDevices(instance, &deviceCount, nullptr) != VK_SUCCESS || deviceCount == 0) {
 	    std::cerr << "Failed to find Vulkan-compatible GPUs\n";
-	    return;
+	    return false;
 	}
 
 	VkPhysicalDevice* devices = new VkPhysicalDevice[deviceCount];
 	if (vkEnumeratePhysicalDevices(instance, &deviceCount, devices) != VK_SUCCESS) {
 		std::cerr << "Failed to enumerate physical devices\n";
 		delete[] devices;
-		return;
+		return false;
 	}
 	
 	// selects the first discrete gpu
@@ -115,8 +122,9 @@ void Application::physical_device_init() {
 		<< VK_VERSION_MAJOR(deviceProperties.apiVersion) << "."
 		<< VK_VERSION_MINOR(deviceProperties.apiVersion) << "."
 		<< VK_VERSION_PATCH(deviceProperties.apiVersion) << "\n";
+	return true;
 }
-void Application::queue_families_init() {
+bool Application::queue_families_init() {
 	// Queue Families
 	uint32_t queueFamilyCount = 0;
 
@@ -127,34 +135,33 @@ void Application::queue_families_init() {
 	
 	// find graphics and presentation queue family
 	for (uint32_t i = 0; i < queueFamilyCount; i++) {
-		if (queueFamilies[i].queueFlags & VK_QUEUE_GRAPHICS_BIT) {
-			graphicsQueueFamily = i;
-		}
+		// graphics
+		if (queueFamilies[i].queueFlags & VK_QUEUE_GRAPHICS_BIT) graphicsQueueFamily = i;
 
+		// presentation
 		VkBool32 presentSupport = VK_FALSE;
 		if (vkGetPhysicalDeviceSurfaceSupportKHR(physicalDevice, i, surface, &presentSupport) != VK_SUCCESS) {
 			std::cerr << "Failed to check presentation support";
 			delete[] queueFamilies;
-			return;
+			return false;
 		}
-		if (presentSupport) {
-			presentQueueFamily = i;
-		}
-		if (graphicsQueueFamily != UINT32_MAX && presentQueueFamily != UINT32_MAX) {
-			break;
-		}
+		if (presentSupport) presentQueueFamily = i;
+
+		// check if both are found
+		if (graphicsQueueFamily != UINT32_MAX && presentQueueFamily != UINT32_MAX) break;
 	}
 	delete[] queueFamilies;
 
 	if (graphicsQueueFamily == UINT32_MAX || presentQueueFamily == UINT32_MAX) {
 		std::cerr << "Failed to find required queue families\n";
-		return;
+		return false;
 	}
 
 	std::cout << "Graphics queue family: " << graphicsQueueFamily << "\n";
 	std::cout << "Presentation queue family: " << presentQueueFamily << "\n";
+	return true;
 }
-void Application::logical_device_init() {
+bool Application::logical_device_init() {
 	// check device extensions
 	uint32_t extensionCount = 0;
 	vkEnumerateDeviceExtensionProperties(physicalDevice, nullptr, &extensionCount, nullptr);
@@ -162,38 +169,41 @@ void Application::logical_device_init() {
 	if (vkEnumerateDeviceExtensionProperties(physicalDevice, nullptr, &extensionCount, availableExtensions) != VK_SUCCESS) {
 	    std::cerr << "Failed to enumerate device extensions\n";
 	    delete[] availableExtensions;
-	    return;
+	    return false;
 	}
 
 	// check swapchain support
 	bool swapchainSupported = false;
-	for (uint32_t i = 0; i < extensionCount; i++) {
+	for (uint32_t i = 0; i < extensionCount; i++)
 		if (strcmp(availableExtensions[i].extensionName, VK_KHR_SWAPCHAIN_EXTENSION_NAME) == 0) {
 			swapchainSupported = true;
 			break;
-		}  
-	}
+		}
 	delete[] availableExtensions;
 
 	if (!swapchainSupported) {
 		std::cerr << "GPU does not support the swapchain extension\n";
-		return;
+		return false;
 	}
 	// create device
 	// create queue info
 	float queuePriority = 1.0f;
 	VkDeviceQueueCreateInfo queueCreateInfos[2]{};
-	queueCreateInfos[0].sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
-	queueCreateInfos[0].queueFamilyIndex = graphicsQueueFamily;
-	queueCreateInfos[0].queueCount = 1;
-	queueCreateInfos[0].pQueuePriorities = &queuePriority;
+	queueCreateInfos[0] = {
+		.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,
+		.queueFamilyIndex = graphicsQueueFamily,
+		.queueCount = 1,
+		.pQueuePriorities = &queuePriority
+	};
 
 	uint32_t queueCreateInfoCount = 1;
 	if (graphicsQueueFamily != presentQueueFamily) {
-		queueCreateInfos[1].sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
-		queueCreateInfos[1].queueFamilyIndex = presentQueueFamily;
-		queueCreateInfos[1].queueCount = 1;
-		queueCreateInfos[1].pQueuePriorities = &queuePriority;
+		queueCreateInfos[1] = {
+			.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,
+			.queueFamilyIndex = presentQueueFamily,
+			.queueCount = 1,
+			.pQueuePriorities = &queuePriority
+		};
 		queueCreateInfoCount = 2;
 	}
 
@@ -201,31 +211,34 @@ void Application::logical_device_init() {
 	VkPhysicalDeviceFeatures deviceFeatures{};
 	const char* deviceExtensions[] = {VK_KHR_SWAPCHAIN_EXTENSION_NAME};
 
-	VkDeviceCreateInfo deviceCreateInfo{};
-	deviceCreateInfo.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
-	deviceCreateInfo.queueCreateInfoCount = queueCreateInfoCount;
-	deviceCreateInfo.pQueueCreateInfos = queueCreateInfos;
-	deviceCreateInfo.pEnabledFeatures = &deviceFeatures;
-	deviceCreateInfo.enabledExtensionCount = 1;
-	deviceCreateInfo.ppEnabledExtensionNames = deviceExtensions;
+	VkDeviceCreateInfo deviceCreateInfo = {
+		.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,
+		.queueCreateInfoCount = queueCreateInfoCount,
+		.pQueueCreateInfos = queueCreateInfos,
+		.enabledExtensionCount = 1,
+		.ppEnabledExtensionNames = deviceExtensions,
+		.pEnabledFeatures = &deviceFeatures
+	};
 
 	if (vkCreateDevice(physicalDevice, &deviceCreateInfo, nullptr, &device) != VK_SUCCESS) {
 		std::cerr << "Failed to create logical device\n";
-		return;
+		return false;
 	}
 	std::cout << "Logical device created successfully\n";
+	return true;
 }
-void Application::queue_init() {
+bool Application::queue_init() {
 	vkGetDeviceQueue(device, graphicsQueueFamily, 0, &graphicsQueue);
     vkGetDeviceQueue(device, presentQueueFamily, 0, &presentQueue);
     std::cout << "Graphics and presentation queues retrieved\n";
+	return true;
 }
-void Application::swapchain_init() {
+bool Application::swapchain_init() {
 	// surface capabilities
 	VkSurfaceCapabilitiesKHR surfaceCapabilities{};
 	if (vkGetPhysicalDeviceSurfaceCapabilitiesKHR(physicalDevice, surface, &surfaceCapabilities) != VK_SUCCESS) {
 		std::cerr << "Failed to get surface capabilities\n";
-		return;
+		return false;
 	}
 	// surface formats
 	uint32_t formatCount = 0;
@@ -234,7 +247,7 @@ void Application::swapchain_init() {
 	if (vkGetPhysicalDeviceSurfaceFormatsKHR(physicalDevice, surface, &formatCount, surfaceFormats) != VK_SUCCESS) {
 		std::cerr << "Failed to get surface formats\n";
 		delete[] surfaceFormats;
-		return;
+		return false;
 	}
 	// presentation modes
 	uint32_t modeCount = 0;
@@ -244,7 +257,7 @@ void Application::swapchain_init() {
 		std::cerr << "Failed to get presentation modes\n";
 		delete[] surfaceFormats;
 		delete[] presentModes;
-		return;
+		return false;
 	}
 
 	// setting surface format, presentation mode, swapchain extent
@@ -266,8 +279,7 @@ void Application::swapchain_init() {
 	// swapchain extent
 	if (surfaceCapabilities.currentExtent.width != UINT32_MAX) {
 		swapchainExtent = surfaceCapabilities.currentExtent; // required extent
-	}
-	else {
+	} else {
 		int width, height;
 		SDL_GetWindowSizeInPixels(window, &width, &height);
 		swapchainExtent.width = std::clamp(static_cast<uint32_t>(width), surfaceCapabilities.minImageExtent.width, surfaceCapabilities.maxImageExtent.width);
@@ -290,21 +302,22 @@ void Application::swapchain_init() {
 	uint32_t queueFamiliesIndices[] = {graphicsQueueFamily, presentQueueFamily};
 
 	// swapchain info
-	VkSwapchainCreateInfoKHR swapchainCreateInfo{};
-	swapchainCreateInfo.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR;
-	swapchainCreateInfo.surface = surface;
-	swapchainCreateInfo.minImageCount = imageCount;
-	swapchainCreateInfo.imageFormat = surfaceFormat.format;
-	swapchainCreateInfo.imageColorSpace = surfaceFormat.colorSpace;
-	swapchainCreateInfo.imageExtent = swapchainExtent;
-	swapchainCreateInfo.imageArrayLayers = 1;
-	swapchainCreateInfo.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
-	swapchainCreateInfo.preTransform = surfaceCapabilities.currentTransform;
-	swapchainCreateInfo.compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
-	swapchainCreateInfo.presentMode = presentMode;
-	swapchainCreateInfo.clipped = VK_TRUE;
-	swapchainCreateInfo.oldSwapchain = VK_NULL_HANDLE;
-
+	VkSwapchainCreateInfoKHR swapchainCreateInfo = {
+		.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR,
+		.surface = surface,
+		.minImageCount = imageCount,
+		.imageFormat = surfaceFormat.format,
+		.imageColorSpace = surfaceFormat.colorSpace,
+		.imageExtent = swapchainExtent,
+		.imageArrayLayers = 1,
+		.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,
+		.preTransform = surfaceCapabilities.currentTransform,
+		.compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR,
+		.presentMode = presentMode,
+		.clipped = VK_TRUE,
+		.oldSwapchain = VK_NULL_HANDLE
+	};
+	
 	// check if graphics and present uses the same queue family
 	if (graphicsQueueFamily != presentQueueFamily) {
 		swapchainCreateInfo.imageSharingMode = VK_SHARING_MODE_CONCURRENT;
@@ -316,50 +329,48 @@ void Application::swapchain_init() {
 		std::cerr << "Failed to create Swapchain\n";
 		delete[] surfaceFormats;
 		delete[] presentModes;
-		return;
+		return false;
 	}
 	std::cout << "Swapchain created successfully\n";
 
 	// clean up
 	delete[] surfaceFormats;
 	delete[] presentModes;
+	return true;
 }
-void Application::swapchain_image_init() {
+bool Application::swapchain_image_init() {
 	// get swapchain image count
 	if (vkGetSwapchainImagesKHR(device, swapchain, &swapchainImageCount, nullptr) != VK_SUCCESS) {
 		std::cerr << "Failed to get Swapchain image count\n";
-		return;
+		return false;
 	}
 	swapchainImages = new VkImage[swapchainImageCount];
 	// get swapchain images
 	if (vkGetSwapchainImagesKHR(device, swapchain, &swapchainImageCount, swapchainImages) != VK_SUCCESS) {
 		std::cerr << "Failed to get Swapchain images\n";
-		delete[] swapchainImages;
-		swapchainImages = nullptr;
-		swapchainImageCount = 0;
-		return;
+		return false;
 	}
 	std::cout << "Swapchain images: " << swapchainImageCount << "\n";
+	return true;
 }
-void Application::image_views_init() {
+bool Application::image_views_init() {
 	swapchainImageViews = new VkImageView[swapchainImageCount]{};
 	for (uint32_t i = 0; i < swapchainImageCount; i++) {
-		VkImageViewCreateInfo imageViewCreateInfo{};
-		imageViewCreateInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
-		imageViewCreateInfo.image = swapchainImages[i];
-		imageViewCreateInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
-		imageViewCreateInfo.format = surfaceFormat.format;
-		imageViewCreateInfo.components = {VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY};
-		imageViewCreateInfo.subresourceRange = {.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .baseMipLevel = 0, .levelCount = 1, .baseArrayLayer = 0, .layerCount = 1};
-		if (vkCreateImageView(device, &imageViewCreateInfo, nullptr, &swapchainImageViews[i])) {
+		VkImageViewCreateInfo imageViewCreateInfo = {
+			.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
+			.image = swapchainImages[i],
+			.viewType = VK_IMAGE_VIEW_TYPE_2D,
+			.format = surfaceFormat.format,
+			.components = {VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY},
+			.subresourceRange = {.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .baseMipLevel = 0, .levelCount = 1, .baseArrayLayer = 0, .layerCount = 1}
+		};
+		if (vkCreateImageView(device, &imageViewCreateInfo, nullptr, &swapchainImageViews[i]) != VK_SUCCESS) {
 			std::cerr << "Failed to create Swapchain image view\n";
-			for (uint32_t j = 0; j < i; j++) vkDestroyImageView(device, swapchainImageViews[j], nullptr);
-			delete[] swapchainImageViews;
-			swapchainImageViews = nullptr;
-			return;
+			return false;
 		}
 	}
 	std::cout << "Swapchain Image Views: " << swapchainImageCount << "\n";
+	return true;
 }
 
 void Application::main_loop() {
@@ -379,14 +390,19 @@ void Application::clean_up() {
 	if (swapchainImageViews != nullptr) {
 		for (uint32_t i = 0; i < swapchainImageCount; i++) if (swapchainImageViews[i] != VK_NULL_HANDLE) vkDestroyImageView(device, swapchainImageViews[i], nullptr);
 		delete[] swapchainImageViews;
+		swapchainImageViews = nullptr;
 	}
-	if (swapchainImages != nullptr) delete[] swapchainImages;
+	if (swapchainImages != nullptr) {
+		delete[] swapchainImages;
+		swapchainImages = nullptr;
+		swapchainImageCount = 0;
+	}
 	if (swapchain != VK_NULL_HANDLE) vkDestroySwapchainKHR(device, swapchain, nullptr);
 	if (device != VK_NULL_HANDLE) vkDestroyDevice(device, nullptr);
 	if (surface != VK_NULL_HANDLE) vkDestroySurfaceKHR(instance, surface, nullptr);
 	if (instance != VK_NULL_HANDLE) vkDestroyInstance(instance, nullptr);
 
-	SDL_DestroyWindow(window);
+	if (window != nullptr) SDL_DestroyWindow(window);
 	SDL_Quit();
 	return;
 }

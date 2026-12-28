@@ -2,7 +2,11 @@
 
 int main() {
 	Application application;
-	application.init();
+	if (!application.init()){
+		application.clean();
+		return 1;
+	}
 	application.run();
 	application.clean();
+	return 0;
 }

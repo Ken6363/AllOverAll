@@ -4,14 +4,14 @@
 
 class Application {
 public:
-	void init();
+	bool init();
 	void run();
 	void clean();
 
 private:
 	// SDL
 	SDL_Window* window = nullptr;
-	void window_init();
+	bool window_init();
 
 	// Vulkan
 	VkInstance instance = VK_NULL_HANDLE;
@@ -37,17 +37,17 @@ private:
 	VkImageView* swapchainImageViews = nullptr;
 
 	// Vulkan initialization
-	void vulkan_init();
+	bool vulkan_init();
 	
-	void instance_init();
-	void surface_init();
-	void physical_device_init();
-	void queue_families_init();
-	void logical_device_init();
-	void queue_init();
-	void swapchain_init();
-	void swapchain_image_init();
-	void image_views_init();
+	bool instance_init();
+	bool surface_init();
+	bool physical_device_init();
+	bool queue_families_init();
+	bool logical_device_init();
+	bool queue_init();
+	bool swapchain_init();
+	bool swapchain_image_init();
+	bool image_views_init();
 
 	void main_loop();
 	void clean_up();
