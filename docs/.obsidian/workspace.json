@@ -59,23 +59,6 @@
             }
           },
           {
-            "id": "6a5f96fa63e41ea7",
-            "type": "leaf",
-            "state": {
-              "type": "markdown",
-              "state": {
-                "file": "Journal/2026/Dec/Dec 25, 2026.md",
-                "mode": "source",
-                "source": false,
-                "backlinks": null,
-                "propertiesDisplay": null,
-                "inlineTitle": null
-              },
-              "icon": "lucide-file",
-              "title": "Dec 25, 2026"
-            }
-          },
-          {
             "id": "9145b48538c64ef0",
             "type": "leaf",
             "state": {
@@ -93,7 +76,7 @@
             }
           },
           {
-            "id": "c8bdcd8b1ee9319f",
+            "id": "0257b610910a0ee8",
             "type": "leaf",
             "state": {
               "type": "markdown",
@@ -110,7 +93,7 @@
             }
           }
         ],
-        "currentTab": 5
+        "currentTab": 4
       }
     ],
     "direction": "vertical"
@@ -188,7 +171,7 @@
             "state": {
               "type": "backlink",
               "state": {
-                "file": "Media/2026/Dec/ProgramWindow.png",
+                "file": "Media/2026/Dec/Dec23/ProgramWindow.png",
                 "collapseAll": false,
                 "extraContext": false,
                 "sortOrder": "alphabetical",
@@ -207,7 +190,7 @@
             "state": {
               "type": "outgoing-link",
               "state": {
-                "file": "Media/2026/Dec/ProgramWindow.png",
+                "file": "Media/2026/Dec/Dec23/ProgramWindow.png",
                 "linksCollapsed": false,
                 "unlinkedCollapsed": true
               },
@@ -250,7 +233,7 @@
             "state": {
               "type": "outline",
               "state": {
-                "file": "Media/2026/Dec/ProgramWindow.png",
+                "file": "Media/2026/Dec/Dec23/ProgramWindow.png",
                 "followCursor": false,
                 "showSearch": false,
                 "searchQuery": ""
@@ -277,23 +260,33 @@
       "bases:Create new base": false
     }
   },
-  "active": "c8bdcd8b1ee9319f",
+  "active": "0257b610910a0ee8",
   "lastOpenFiles": [
-    "Journal/2026/Dec/Dec 26, 2026.md",
-    "Journal/2026/Dec/Dec 27, 2026.md",
-    "Media/2026/Dec/SwapchainSetup.png",
+    "Media/2026/Dec/Dec26/SwapchainSetup.png",
     "Journal/2026/Dec/Dec 25, 2026.md",
-    "Media/2026/Dec/QueueAndDevice.png",
-    "Journal/2026/Dec/Dec 22, 2026.md",
-    "Journal/2026/Dec/Dec 23, 2026.md",
+    "Media/2026/Dec/Dec25/QueueAndDevice.png",
     "Journal/2026/Dec/Dec 24, 2026.md",
-    "Media/2026/Dec/ProgramWindow.png",
-    "Media/2026/Dec/DetectDevice.png",
-    "Media/2026/Dec/2026_12_22.png",
+    "Media/2026/Dec/Dec24/DetectDevice.png",
+    "Journal/2026/Dec/Dec 23, 2026.md",
+    "Journal/2026/Dec/Dec 22, 2026.md",
+    "Media/2026/Dec/Dec23/ProgramWindow.png",
+    "Journal/2026/Dec/Dec 27, 2026.md",
+    "Journal/2026/Dec/Dec 26, 2026.md",
+    "Media/2026/Dec/Dec22/2026_12_22.png",
+    "Media/2026/Dec/Dec22",
+    "Media/2026/Dec/Dec23",
+    "Media/2026/Dec/Dec24",
+    "Media/2026/Dec/Dec25",
+    "Media/2026/Dec/Dec26",
+    "Media/2026/Dec/Dec27/Cpp20DesignatedInitializers.png",
+    "Media/2026/Dec/Dec27/StopContinueVkInit.png",
+    "Media/2026/Dec/Dec27/StopContinueMain.png",
+    "Media/2026/Dec/Dec27/SuccessMessagesAndMore.png",
+    "Media/2026/Dec/Dec27",
+    "Media/2026/Dec/Dec 27/SuccessMessagesAndMore.png",
+    "Media/2026/Dec/Dec 27",
     "Media/2026/Dec",
     "Media/2026",
-    "Journal/2026/Dec",
-    "Journal/2026",
-    "Media"
+    "Journal/2026/Dec"
   ]
 }
