@@ -46,6 +46,7 @@ bool Application::vulkan_init() {
 	if (!swapchain_image_init()) return false;
 	if (!image_views_init()) return false;
 	if (!shader_modules_init()) return false;
+	if (!shader_stages_init()) return false;
 	return true;
 }
 bool Application::instance_init() {
@@ -416,6 +417,22 @@ bool Application::shader_module_create(const char* filepath, VkShaderModule& sha
 		return false;
 	}
 	std::cout << "Shader module created: " << shaderName << "\n"; 
+	return true;
+}
+bool Application::shader_stages_init() {
+	shaderStages[0] = {
+		.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
+		.stage = VK_SHADER_STAGE_VERTEX_BIT,
+		.module = shaderModule,
+		.pName = "vertMain"
+	};
+	shaderStages[1] = {
+		.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
+		.stage = VK_SHADER_STAGE_FRAGMENT_BIT,
+		.module = shaderModule,
+		.pName = "fragMain"
+	};
+	std::cout << "Shader stages created successfully\n";
 	return true;
 }
 
