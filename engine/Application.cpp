@@ -50,6 +50,8 @@ bool Application::vulkan_init() {
 	if (!shader_stages_init()) return false;
 	if (!graphics_pipeline_init()) return false;
 	if (!command_pool_init()) return false;
+	if (!command_buffer_init()) return false;
+	// if (!command_buffer_record()) return false;
 	return true;
 }
 bool Application::instance_init() {
@@ -569,6 +571,7 @@ bool Application::graphics_pipeline_init() {
 	return true;
 }
 bool Application::command_pool_init() {
+	// command pool
 	VkCommandPoolCreateInfo poolInfo = {
 		.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO,
 		.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT,
@@ -578,7 +581,39 @@ bool Application::command_pool_init() {
 		std::cerr << "Failed to create command pool\n";
 		return false;
 	}
-	std::cout << "Command pool created successfully";
+	std::cout << "Command pool created successfully\n";
+	return true;
+}
+bool Application::command_buffer_init(){
+	// command buffer
+	VkCommandBufferAllocateInfo allocInfo = {
+		.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
+		.commandPool = commandPool,
+		.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY,
+		.commandBufferCount = 1
+	};
+	if (vkAllocateCommandBuffers(device, &allocInfo, &commandBuffer) != VK_SUCCESS) {
+		std::cerr << "Failed to allocate command buffer\n";
+		return false;
+	}
+	std::cout << "Command buffer allocated successfully\n";
+	return true;
+}
+bool Application::command_buffer_record(uint32_t imageIndex) {
+	VkCommandBufferBeginInfo beginInfo = {
+		.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO
+	};
+	if (vkBeginCommandBuffer(commandBuffer, &beginInfo) != VK_SUCCESS) {
+		std::cerr << "Failed to begin command buffer recording\n";
+		return false;
+	}
+
+	// future commands
+
+	if (vkEndCommandBuffer(commandBuffer) != VK_SUCCESS) {
+		std::cerr << "Failed to end command buffer recording\n";
+		return false;
+	}
 	return true;
 }
 

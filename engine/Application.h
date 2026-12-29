@@ -46,6 +46,7 @@ private:
 	VkPipeline graphicsPipeline = VK_NULL_HANDLE;
 
 	VkCommandPool commandPool = VK_NULL_HANDLE;
+	VkCommandBuffer commandBuffer = VK_NULL_HANDLE;
 
 	// Vulkan initialization
 	bool vulkan_init();
@@ -64,6 +65,8 @@ private:
 	bool shader_stages_init();
 	bool graphics_pipeline_init();
 	bool command_pool_init();
+	bool command_buffer_init();
+	bool command_buffer_record(uint32_t imageIndex);
 
 	void main_loop();
 	void clean_up();
