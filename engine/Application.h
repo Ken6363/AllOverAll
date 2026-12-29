@@ -67,6 +67,10 @@ private:
 	bool command_pool_init();
 	bool command_buffer_init();
 	bool command_buffer_record(uint32_t imageIndex);
+	void transition_image_layout(uint32_t imageIndex,
+		VkImageLayout oldLayout, VkImageLayout newLayout,
+		VkAccessFlags2 srcAccessMask, VkAccessFlags2 dstAccessMask,
+		VkPipelineStageFlags2 srcStageMask, VkPipelineStageFlags2 dstStageMask);
 
 	void main_loop();
 	void clean_up();

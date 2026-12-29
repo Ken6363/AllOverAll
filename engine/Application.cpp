@@ -608,13 +608,62 @@ bool Application::command_buffer_record(uint32_t imageIndex) {
 		return false;
 	}
 
-	// future commands
+	// image layout transition
+	transition_image_layout(imageIndex, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, 0, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT);
+	
+	// rendering info setup
+
+	// rendering attachment info
+	VkClearValue clearColor = {.color = {0.0f, 0.0f, 0.0f, 1.0f}};
+	VkRenderingAttachmentInfo attachmentInfo = {
+		.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
+		.imageView = swapchainImageViews[imageIndex],
+		.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+		.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR,
+		.clearValue = clearColor
+	};
+	// rendering info
+	VkRenderingInfo renderingInfo = {
+		.sType = VK_STRUCTURE_TYPE_RENDERING_INFO,
+		.renderArea = {.offset = {0, 0}, .extent = swapchainExtent},
+		.layerCount = 1,
+		.colorAttachmentCount = 1,
+		.pColorAttachments = &attachmentInfo
+	};
+	vkCmdBeginRendering(commandBuffer, &renderingInfo);
+
+	// more commands here
 
 	if (vkEndCommandBuffer(commandBuffer) != VK_SUCCESS) {
 		std::cerr << "Failed to end command buffer recording\n";
 		return false;
 	}
 	return true;
+}
+void Application::transition_image_layout(uint32_t imageIndex,
+	VkImageLayout oldLayout, VkImageLayout newLayout,
+	VkAccessFlags2 srcAccessMask, VkAccessFlags2 dstAccessMask,
+	VkPipelineStageFlags2 srcStageMask, VkPipelineStageFlags2 dstStageMask
+) {
+	VkImageMemoryBarrier2 barrier = {
+		.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
+		.srcStageMask = srcStageMask,
+		.srcAccessMask = srcAccessMask,
+		.dstStageMask = dstStageMask,
+		.dstAccessMask = dstAccessMask,
+		.oldLayout = oldLayout,
+		.newLayout = newLayout,
+		.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+		.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+		.image = swapchainImages[imageIndex],
+		.subresourceRange = {.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .baseMipLevel = 0, .levelCount = 1, .baseArrayLayer = 0, .layerCount = 1}
+	};
+	VkDependencyInfo dependencyInfo = {
+		.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
+		.imageMemoryBarrierCount = 1,
+		.pImageMemoryBarriers = &barrier
+	};
+	vkCmdPipelineBarrier2(commandBuffer, &dependencyInfo);
 }
 
 void Application::main_loop() {
