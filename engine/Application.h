@@ -40,7 +40,10 @@ private:
 	VkImageView* swapchainImageViews = nullptr;
 
 	VkShaderModule shaderModule = VK_NULL_HANDLE;
-	VkPipelineShaderStageCreateInfo shaderStages[];
+	VkPipelineShaderStageCreateInfo shaderStages[2]{};
+
+	VkPipelineLayout pipelineLayout = VK_NULL_HANDLE;
+	VkPipeline graphicsPipeline = VK_NULL_HANDLE;
 
 	// Vulkan initialization
 	bool vulkan_init();

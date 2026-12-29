@@ -168,6 +168,25 @@ bool Application::queue_families_init() {
 	return true;
 }
 bool Application::logical_device_init() {
+	// check device features
+	VkPhysicalDeviceVulkan13Features supportedFeatures13 = {
+		.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES
+	};
+	VkPhysicalDeviceFeatures2 supportedFeatures = {
+		.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,
+		.pNext = &supportedFeatures13
+	};
+	vkGetPhysicalDeviceFeatures2(physicalDevice, &supportedFeatures);
+	if (supportedFeatures13.dynamicRendering != VK_TRUE) {
+		std::cerr << "Dynamic rendering is not supported\n";
+		return false;
+	}
+
+	VkPhysicalDeviceVulkan13Features enabledFeatures13 = {
+		.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES,
+		.dynamicRendering = VK_TRUE
+	};
+
 	// check device extensions
 	uint32_t extensionCount = 0;
 	vkEnumerateDeviceExtensionProperties(physicalDevice, nullptr, &extensionCount, nullptr);
@@ -214,11 +233,12 @@ bool Application::logical_device_init() {
 	}
 
 	// device info
-	VkPhysicalDeviceFeatures deviceFeatures{};
+	VkPhysicalDeviceFeatures deviceFeatures = {};
 	const char* deviceExtensions[] = {VK_KHR_SWAPCHAIN_EXTENSION_NAME};
-
+	
 	VkDeviceCreateInfo deviceCreateInfo = {
 		.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,
+		.pNext = &enabledFeatures13,
 		.queueCreateInfoCount = queueCreateInfoCount,
 		.pQueueCreateInfos = queueCreateInfos,
 		.enabledExtensionCount = 1,
@@ -360,6 +380,7 @@ bool Application::swapchain_image_init() {
 	return true;
 }
 bool Application::image_views_init() {
+	// create swapchain image views
 	swapchainImageViews = new VkImageView[swapchainImageCount]{};
 	for (uint32_t i = 0; i < swapchainImageCount; i++) {
 		VkImageViewCreateInfo imageViewCreateInfo = {
@@ -379,11 +400,13 @@ bool Application::image_views_init() {
 	return true;
 }
 bool Application::shader_modules_init() {
+	// get base path
 	const char* basePath = SDL_GetBasePath();
 	if (basePath == nullptr) {
 		std::cerr << "Failed to get executable path\n";
 		return false;
 	}
+	// create shader modules
 	if(!shader_module_create((std::filesystem::path(basePath)/"shaders"/"slang.spv").string().c_str(), shaderModule)) return false;
 	std::cout << "Shader modules created successfully\n";
 	return true;
@@ -421,6 +444,7 @@ bool Application::shader_module_create(const char* filepath, VkShaderModule& sha
 	return true;
 }
 bool Application::shader_stages_init() {
+	// create shader stages
 	shaderStages[0] = {
 		.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
 		.stage = VK_SHADER_STAGE_VERTEX_BIT,
@@ -437,26 +461,35 @@ bool Application::shader_stages_init() {
 	return true;
 }
 bool Application::graphics_pipeline_init() {
+	// dynamic state
 	VkDynamicState dynamicStates[] = {VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR};
 	VkPipelineDynamicStateCreateInfo dynamicState = {
 		.sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO,
 		.dynamicStateCount = static_cast<uint32_t>(sizeof(dynamicStates) / sizeof(dynamicStates[0])),
 		.pDynamicStates = dynamicStates
 	};
+
+	// vertex input
 	VkPipelineVertexInputStateCreateInfo vertexInputInfo = {
 		.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO
 	};
+
+	// input assembly
 	VkPipelineInputAssemblyStateCreateInfo inputAssembly = {
 		.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO,
 		.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST,
 		.primitiveRestartEnable = VK_FALSE
 	};
-	VkPipelineViewportStateCreateInfo viewportState{
+
+	// viewport state
+	VkPipelineViewportStateCreateInfo viewportState = {
 		.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO,
 		.viewportCount = 1,
 		.scissorCount = 1
 	};
-	VkPipelineRasterizationStateCreateInfo rasterizer{
+
+	// rasterizer
+	VkPipelineRasterizationStateCreateInfo rasterizer = {
 		.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO,
 		.depthClampEnable = VK_FALSE,
 		.rasterizerDiscardEnable = VK_FALSE,
@@ -466,24 +499,33 @@ bool Application::graphics_pipeline_init() {
 		.depthBiasEnable = VK_FALSE,
 		.lineWidth = 1.0f
 	};
-	VkPipelineMultisampleStateCreateInfo multisampling{
+
+	// multisampling state
+	VkPipelineMultisampleStateCreateInfo multisampling = {
 		.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO,
 		.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT,
 		.sampleShadingEnable = VK_FALSE
 	};
-	VkPipelineColorBlendAttachmentState colorBlendAttachment{
+
+	// color blend
+
+	// color blend attachments
+	VkPipelineColorBlendAttachmentState colorBlendAttachment = {
 		.blendEnable = VK_FALSE,
 		.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT
 	};
-	VkPipelineColorBlendStateCreateInfo colorBlending{
+
+	// color blend state
+	VkPipelineColorBlendStateCreateInfo colorBlending = {
 		.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO,
 		.logicOpEnable = VK_FALSE,
 		.logicOp = VK_LOGIC_OP_COPY,
 		.attachmentCount = 1,
 		.pAttachments = &colorBlendAttachment
 	};
-	VkPipelineLayout pipelineLayout = VK_NULL_HANDLE;
-	VkPipelineLayoutCreateInfo pipelineLayoutInfo{
+
+	// pipeline layout
+	VkPipelineLayoutCreateInfo pipelineLayoutInfo = {
 		.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
 		.setLayoutCount = 0,
 		.pushConstantRangeCount = 0
@@ -493,6 +535,35 @@ bool Application::graphics_pipeline_init() {
 		return false;
 	}
 	std::cout << "Pipeline layout created successfully\n";
+	
+	// pipeline
+	VkPipelineRenderingCreateInfo pipelineRenderingCreateInfo = {
+		.sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO,
+		.colorAttachmentCount = 1,
+		.pColorAttachmentFormats = &surfaceFormat.format
+	};
+	VkGraphicsPipelineCreateInfo pipelineInfo = {
+		.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
+		.pNext = &pipelineRenderingCreateInfo,
+		.stageCount = 2,
+		.pStages = shaderStages,
+		.pVertexInputState = &vertexInputInfo,
+		.pInputAssemblyState = &inputAssembly,
+		.pViewportState = &viewportState,
+		.pRasterizationState = &rasterizer,
+		.pMultisampleState = &multisampling,
+		.pColorBlendState = &colorBlending,
+		.pDynamicState = &dynamicState,
+		.layout = pipelineLayout,
+		.renderPass = VK_NULL_HANDLE,
+		.basePipelineHandle = VK_NULL_HANDLE,
+		.basePipelineIndex = -1
+	};
+	if (vkCreateGraphicsPipelines(device, VK_NULL_HANDLE, 1, &pipelineInfo, nullptr, &graphicsPipeline) != VK_SUCCESS) {
+		std::cerr << "Failed to create graphics pipeline\n";
+		return false;
+	}
+	std::cout << "Graphics pipeline created successfully\n";
 	return true;
 }
 
@@ -522,6 +593,8 @@ void Application::clean_up() {
 	}
 	if (swapchain != VK_NULL_HANDLE) vkDestroySwapchainKHR(device, swapchain, nullptr);
 	if (shaderModule != VK_NULL_HANDLE) vkDestroyShaderModule(device, shaderModule, nullptr);
+	if (pipelineLayout != VK_NULL_HANDLE) vkDestroyPipelineLayout(device, pipelineLayout, nullptr);
+	if (graphicsPipeline != VK_NULL_HANDLE) vkDestroyPipeline(device, graphicsPipeline, nullptr);
 	if (device != VK_NULL_HANDLE) vkDestroyDevice(device, nullptr);
 	if (surface != VK_NULL_HANDLE) vkDestroySurfaceKHR(instance, surface, nullptr);
 	if (instance != VK_NULL_HANDLE) vkDestroyInstance(instance, nullptr);
