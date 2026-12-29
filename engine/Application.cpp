@@ -36,6 +36,7 @@ bool Application::window_init() {
 	return true;
 }
 bool Application::vulkan_init() {
+	// if (!()) return false;
 	if (!instance_init()) return false;
 	if (!surface_init()) return false;
 	if (!physical_device_init()) return false;
@@ -48,6 +49,7 @@ bool Application::vulkan_init() {
 	if (!shader_modules_init()) return false;
 	if (!shader_stages_init()) return false;
 	if (!graphics_pipeline_init()) return false;
+	if (!command_pool_init()) return false;
 	return true;
 }
 bool Application::instance_init() {
@@ -566,6 +568,19 @@ bool Application::graphics_pipeline_init() {
 	std::cout << "Graphics pipeline created successfully\n";
 	return true;
 }
+bool Application::command_pool_init() {
+	VkCommandPoolCreateInfo poolInfo = {
+		.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO,
+		.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT,
+		.queueFamilyIndex = graphicsQueueFamily
+	};
+	if (vkCreateCommandPool(device, &poolInfo, nullptr, &commandPool) != VK_SUCCESS) {
+		std::cerr << "Failed to create command pool\n";
+		return false;
+	}
+	std::cout << "Command pool created successfully";
+	return true;
+}
 
 void Application::main_loop() {
 	bool running = true;
@@ -595,6 +610,7 @@ void Application::clean_up() {
 	if (shaderModule != VK_NULL_HANDLE) vkDestroyShaderModule(device, shaderModule, nullptr);
 	if (pipelineLayout != VK_NULL_HANDLE) vkDestroyPipelineLayout(device, pipelineLayout, nullptr);
 	if (graphicsPipeline != VK_NULL_HANDLE) vkDestroyPipeline(device, graphicsPipeline, nullptr);
+	if (commandPool != VK_NULL_HANDLE) vkDestroyCommandPool(device, commandPool, nullptr);
 	if (device != VK_NULL_HANDLE) vkDestroyDevice(device, nullptr);
 	if (surface != VK_NULL_HANDLE) vkDestroySurfaceKHR(instance, surface, nullptr);
 	if (instance != VK_NULL_HANDLE) vkDestroyInstance(instance, nullptr);

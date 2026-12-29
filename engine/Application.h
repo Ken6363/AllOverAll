@@ -45,6 +45,8 @@ private:
 	VkPipelineLayout pipelineLayout = VK_NULL_HANDLE;
 	VkPipeline graphicsPipeline = VK_NULL_HANDLE;
 
+	VkCommandPool commandPool = VK_NULL_HANDLE;
+
 	// Vulkan initialization
 	bool vulkan_init();
 	
@@ -61,6 +63,7 @@ private:
 	bool shader_module_create(const char* filepath, VkShaderModule& shaderModule);
 	bool shader_stages_init();
 	bool graphics_pipeline_init();
+	bool command_pool_init();
 
 	void main_loop();
 	void clean_up();
