@@ -15,7 +15,9 @@ private:
 
 	// Vulkan
 	VkInstance instance = VK_NULL_HANDLE;
+
 	VkSurfaceKHR surface = VK_NULL_HANDLE;
+
 	VkPhysicalDevice physicalDevice = VK_NULL_HANDLE;
 
 	VkQueue graphicsQueue = VK_NULL_HANDLE;
@@ -27,6 +29,7 @@ private:
 	uint32_t presentQueueFamily = UINT32_MAX;
 	
 	VkSwapchainKHR swapchain = VK_NULL_HANDLE;
+	
 	VkSurfaceFormatKHR surfaceFormat{};
 	VkPresentModeKHR presentMode = VK_PRESENT_MODE_FIFO_KHR;
 	VkExtent2D swapchainExtent{};
@@ -35,6 +38,8 @@ private:
 	uint32_t swapchainImageCount = 0;
 
 	VkImageView* swapchainImageViews = nullptr;
+
+	VkShaderModule shaderModule = VK_NULL_HANDLE;
 
 	// Vulkan initialization
 	bool vulkan_init();
@@ -48,7 +53,10 @@ private:
 	bool swapchain_init();
 	bool swapchain_image_init();
 	bool image_views_init();
+	bool shader_modules_init();
+	bool shader_module_create(const char* filepath, VkShaderModule& shaderModule);
 
 	void main_loop();
 	void clean_up();
+
 };

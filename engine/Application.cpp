@@ -1,6 +1,8 @@
 #include <iostream>
 #include <cstring>
 #include <algorithm>
+#include <vector>
+#include <fstream>
 #include "Application.h"
 
 bool Application::init() {
@@ -42,6 +44,7 @@ bool Application::vulkan_init() {
 	if (!swapchain_init()) return false;
 	if (!swapchain_image_init()) return false;
 	if (!image_views_init()) return false;
+	if (!shader_modules_init()) return false;
 	return true;
 }
 bool Application::instance_init() {
@@ -372,6 +375,40 @@ bool Application::image_views_init() {
 	std::cout << "Swapchain Image Views: " << swapchainImageCount << "\n";
 	return true;
 }
+bool Application::shader_modules_init() {
+	if(!shader_module_create("shaders/slang.spv", shaderModule)) return false;
+	return true;
+}
+
+bool Application::shader_module_create(const char* filepath, VkShaderModule& shaderModule) {
+	// read file, get code
+	std::ifstream file(filepath, std::ios::ate | std::ios::binary);
+	if (!file.is_open()) {
+		std::cerr << "Failed to open shader file: " << filepath << "\n";
+		return false;
+	}
+	size_t fileSize = static_cast<size_t>(file.tellg());
+	if (fileSize == 0 || fileSize % sizeof(uint32_t) != 0) {
+		std::cerr << "Invalid file size: " << filepath << "\n";
+		return false;
+	}
+	std::vector<char> shaderCode(fileSize);
+	file.seekg(0, std::ios::beg);
+	file.read(shaderCode.data(), static_cast<std::streamsize>(fileSize));
+	file.close();
+	// create shader module
+	VkShaderModuleCreateInfo ShaderModuleCreateInfo{};
+	ShaderModuleCreateInfo = {
+		.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,
+		.codeSize = shaderCode.size(),
+		.pCode = reinterpret_cast<const uint32_t*>(shaderCode.data())
+	};
+	if (vkCreateShaderModule(device, &ShaderModuleCreateInfo, nullptr, &shaderModule) != VK_SUCCESS) {
+		std::cerr << "Failed to create shader module: " << filepath << "\n";
+		return false;
+	}
+	return true;
+}
 
 void Application::main_loop() {
 	bool running = true;
@@ -398,6 +435,7 @@ void Application::clean_up() {
 		swapchainImageCount = 0;
 	}
 	if (swapchain != VK_NULL_HANDLE) vkDestroySwapchainKHR(device, swapchain, nullptr);
+	if (shaderModule != VK_NULL_HANDLE) vkDestroyShaderModule(device, shaderModule, nullptr);
 	if (device != VK_NULL_HANDLE) vkDestroyDevice(device, nullptr);
 	if (surface != VK_NULL_HANDLE) vkDestroySurfaceKHR(instance, surface, nullptr);
 	if (instance != VK_NULL_HANDLE) vkDestroyInstance(instance, nullptr);
