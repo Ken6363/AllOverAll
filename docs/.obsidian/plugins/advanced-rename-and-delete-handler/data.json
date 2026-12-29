@@ -1,0 +1,32 @@
+{
+  "attachmentDeletionConfirmationMode": "never",
+  "attachmentDeletionConfirmationThreshold": 10,
+  "emptyFolderBehavior": "Keep",
+  "excludePaths": [],
+  "includePaths": [],
+  "notePriorities": [],
+  "rescueAttachmentUsedByMultipleNotesMode": "prompt",
+  "shouldDeleteConflictingAttachments": false,
+  "shouldDeleteEmptyNoteFolders": false,
+  "shouldDeleteOnlyAttachmentsInAttachmentFolder": false,
+  "shouldHandleDeletions": false,
+  "shouldHandleRenames": false,
+  "shouldRenameAttachmentFiles": false,
+  "shouldRenameAttachmentFolder": false,
+  "shouldRescueSharedAttachments": false,
+  "shouldShowLinkUpdateNotice": true,
+  "shouldUpdateBasesReferences": true,
+  "shouldUpdateFileNameAliases": true,
+  "shouldUpdateFrontmatterPaths": true,
+  "shouldUpdateHtmlLinks": true,
+  "shouldWarnAboutPathsInSettings": true,
+  "treatAsAttachmentExtensions": [
+    ".excalidraw.md",
+    "property:excalidraw-plugin"
+  ],
+  "__obsidianLib": {
+    "changelogNotice": {
+      "lastSeenVersion": "3.10.0"
+    }
+  }
+}
