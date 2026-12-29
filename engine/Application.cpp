@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <vector>
 #include <fstream>
+#include <filesystem>
 #include "Application.h"
 
 bool Application::init() {
@@ -376,20 +377,27 @@ bool Application::image_views_init() {
 	return true;
 }
 bool Application::shader_modules_init() {
-	if(!shader_module_create("shaders/slang.spv", shaderModule)) return false;
+	const char* basePath = SDL_GetBasePath();
+	if (basePath == nullptr) {
+		std::cerr << "Failed to get executable path\n";
+		return false;
+	}
+	if(!shader_module_create((std::filesystem::path(basePath)/"shaders"/"slang.spv").string().c_str(), shaderModule)) return false;
+	std::cout << "Shader modules created successfully\n";
 	return true;
 }
 
 bool Application::shader_module_create(const char* filepath, VkShaderModule& shaderModule) {
-	// read file, get code
+	// read shader, get code
 	std::ifstream file(filepath, std::ios::ate | std::ios::binary);
+	std::string shaderName= std::filesystem::path(filepath).filename().string();
 	if (!file.is_open()) {
-		std::cerr << "Failed to open shader file: " << filepath << "\n";
+		std::cerr << "Failed to open shader file: " << shaderName << "\n";
 		return false;
 	}
 	size_t fileSize = static_cast<size_t>(file.tellg());
 	if (fileSize == 0 || fileSize % sizeof(uint32_t) != 0) {
-		std::cerr << "Invalid file size: " << filepath << "\n";
+		std::cerr << "Invalid file size: " << shaderName << "\n";
 		return false;
 	}
 	std::vector<char> shaderCode(fileSize);
@@ -404,9 +412,10 @@ bool Application::shader_module_create(const char* filepath, VkShaderModule& sha
 		.pCode = reinterpret_cast<const uint32_t*>(shaderCode.data())
 	};
 	if (vkCreateShaderModule(device, &ShaderModuleCreateInfo, nullptr, &shaderModule) != VK_SUCCESS) {
-		std::cerr << "Failed to create shader module: " << filepath << "\n";
+		std::cerr << "Failed to create shader module: " << shaderName << "\n";
 		return false;
 	}
+	std::cout << "Shader module created: " << shaderName << "\n"; 
 	return true;
 }
 
