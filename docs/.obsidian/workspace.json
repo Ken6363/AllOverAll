@@ -8,58 +8,7 @@
         "type": "tabs",
         "children": [
           {
-            "id": "a526c4d131779423",
-            "type": "leaf",
-            "state": {
-              "type": "markdown",
-              "state": {
-                "file": "Journal/2026/Dec/Dec 22, 2026.md",
-                "mode": "source",
-                "source": false,
-                "backlinks": null,
-                "propertiesDisplay": null,
-                "inlineTitle": null
-              },
-              "icon": "lucide-file",
-              "title": "Dec 22, 2026"
-            }
-          },
-          {
-            "id": "ec2093a25a2f45bd",
-            "type": "leaf",
-            "state": {
-              "type": "markdown",
-              "state": {
-                "file": "Journal/2026/Dec/Dec 23, 2026.md",
-                "mode": "source",
-                "source": false,
-                "backlinks": null,
-                "propertiesDisplay": null,
-                "inlineTitle": null
-              },
-              "icon": "lucide-file",
-              "title": "Dec 23, 2026"
-            }
-          },
-          {
-            "id": "9bede5f91f272063",
-            "type": "leaf",
-            "state": {
-              "type": "markdown",
-              "state": {
-                "file": "Journal/2026/Dec/Dec 24, 2026.md",
-                "mode": "source",
-                "source": false,
-                "backlinks": null,
-                "propertiesDisplay": null,
-                "inlineTitle": null
-              },
-              "icon": "lucide-file",
-              "title": "Dec 24, 2026"
-            }
-          },
-          {
-            "id": "9145b48538c64ef0",
+            "id": "0257b610910a0ee8",
             "type": "leaf",
             "state": {
               "type": "markdown",
@@ -76,7 +25,7 @@
             }
           },
           {
-            "id": "0257b610910a0ee8",
+            "id": "064f8fb5d4f85701",
             "type": "leaf",
             "state": {
               "type": "markdown",
@@ -91,9 +40,27 @@
               "icon": "lucide-file",
               "title": "Dec 27, 2026"
             }
+          },
+          {
+            "id": "f944794fb1c9f84c",
+            "type": "leaf",
+            "state": {
+              "type": "markdown",
+              "state": {
+                "file": "Journal/2026/Dec/Dec 28, 2026.md",
+                "mode": "source",
+                "source": false,
+                "backlinks": null,
+                "propertiesDisplay": null,
+                "inlineTitle": null
+              },
+              "icon": "lucide-file",
+              "title": "Dec 28, 2026"
+            }
           }
         ],
-        "currentTab": 4
+        "currentTab": 2,
+        "stacked": true
       }
     ],
     "direction": "vertical"
@@ -260,18 +227,23 @@
       "bases:Create new base": false
     }
   },
-  "active": "0257b610910a0ee8",
+  "active": "f944794fb1c9f84c",
   "lastOpenFiles": [
-    "Media/2026/Dec/Dec26/SwapchainSetup.png",
-    "Journal/2026/Dec/Dec 25, 2026.md",
-    "Media/2026/Dec/Dec25/QueueAndDevice.png",
-    "Journal/2026/Dec/Dec 24, 2026.md",
-    "Media/2026/Dec/Dec24/DetectDevice.png",
-    "Journal/2026/Dec/Dec 23, 2026.md",
-    "Journal/2026/Dec/Dec 22, 2026.md",
-    "Media/2026/Dec/Dec23/ProgramWindow.png",
+    "Media/2026/Dec/Dec28/ShaderCompileCMake.png",
+    "Journal/2026/Dec/Dec 28, 2026.md",
     "Journal/2026/Dec/Dec 27, 2026.md",
     "Journal/2026/Dec/Dec 26, 2026.md",
+    "Media/2026/Dec/Dec28/CompiledShader.png",
+    "Media/2026/Dec/Dec28/ShaderAndPipeline.png",
+    "Media/2026/Dec/Dec28",
+    "Journal/2026/Dec/Dec 25, 2026.md",
+    "Journal/2026/Dec/Dec 22, 2026.md",
+    "Journal/2026/Dec/Dec 24, 2026.md",
+    "Media/2026/Dec/Dec26/SwapchainSetup.png",
+    "Media/2026/Dec/Dec25/QueueAndDevice.png",
+    "Media/2026/Dec/Dec24/DetectDevice.png",
+    "Journal/2026/Dec/Dec 23, 2026.md",
+    "Media/2026/Dec/Dec23/ProgramWindow.png",
     "Media/2026/Dec/Dec22/2026_12_22.png",
     "Media/2026/Dec/Dec22",
     "Media/2026/Dec/Dec23",
@@ -280,13 +252,9 @@
     "Media/2026/Dec/Dec26",
     "Media/2026/Dec/Dec27/Cpp20DesignatedInitializers.png",
     "Media/2026/Dec/Dec27/StopContinueVkInit.png",
-    "Media/2026/Dec/Dec27/StopContinueMain.png",
-    "Media/2026/Dec/Dec27/SuccessMessagesAndMore.png",
     "Media/2026/Dec/Dec27",
-    "Media/2026/Dec/Dec 27/SuccessMessagesAndMore.png",
     "Media/2026/Dec/Dec 27",
     "Media/2026/Dec",
-    "Media/2026",
-    "Journal/2026/Dec"
+    "Media/2026"
   ]
 }
