@@ -57,6 +57,7 @@ private:
 	bool shader_modules_init();
 	bool shader_module_create(const char* filepath, VkShaderModule& shaderModule);
 	bool shader_stages_init();
+	bool graphics_pipeline_init();
 
 	void main_loop();
 	void clean_up();
