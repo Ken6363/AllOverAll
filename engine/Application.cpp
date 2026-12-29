@@ -609,7 +609,11 @@ bool Application::command_buffer_record(uint32_t imageIndex) {
 	}
 
 	// image layout transition
-	transition_image_layout(imageIndex, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, 0, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT);
+	transition_image_layout(imageIndex,
+		VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+		0, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
+		VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT
+	);
 	
 	// rendering info setup
 
@@ -630,9 +634,40 @@ bool Application::command_buffer_record(uint32_t imageIndex) {
 		.colorAttachmentCount = 1,
 		.pColorAttachments = &attachmentInfo
 	};
+	// BEGIN RENDERING
 	vkCmdBeginRendering(commandBuffer, &renderingInfo);
 
-	// more commands here
+	// bind pipeline
+	vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, graphicsPipeline);
+
+	// set viewport
+	VkViewport viewport = {
+		.x = 0.0f, .y = 0.0f,
+		.width = static_cast<float>(swapchainExtent.width),
+		.height = static_cast<float>(swapchainExtent.height),
+		.minDepth = 0.0f,
+		.maxDepth = 1.0f
+	};
+	vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
+
+	// set scissor
+	VkRect2D scissor{
+		.offset = {0, 0},
+		.extent = swapchainExtent
+	};
+	vkCmdSetScissor(commandBuffer, 0, 1, &scissor);
+	
+	// draw
+	vkCmdDraw(commandBuffer, 3, 1, 0, 0);
+
+	// END RENDERING
+	vkCmdEndRendering(commandBuffer);
+
+	transition_image_layout(imageIndex,
+		VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
+		VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, 0,
+		VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_2_BOTTOM_OF_PIPE_BIT
+	);
 
 	if (vkEndCommandBuffer(commandBuffer) != VK_SUCCESS) {
 		std::cerr << "Failed to end command buffer recording\n";
