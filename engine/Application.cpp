@@ -732,14 +732,14 @@ bool Application::draw_frame() {
 		std::cerr << "Failed to wait for draw fence\n";
 		return false;
 	}
-	if (vkResetFences(device, 1, &drawFence) != VK_SUCCESS) {
-		std::cerr << "Failed to reset draw fence\n";
-		return false;
-	}
 	
 	// get image index
 	uint32_t imageIndex = 0;
-	if (vkAcquireNextImageKHR(device, swapchain, UINT64_MAX, presentCompleteSemaphore, VK_NULL_HANDLE, &imageIndex) != VK_SUCCESS) {
+	VkResult result = vkAcquireNextImageKHR(device, swapchain, UINT64_MAX, presentCompleteSemaphore, VK_NULL_HANDLE, &imageIndex);
+	if (result == VK_ERROR_OUT_OF_DATE_KHR) {
+		return recreate_swapchain();
+	}
+	if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR) {
 		std::cerr << "Failed to acquire swapchain image\n";
 		return false;
 	}
@@ -762,7 +762,11 @@ bool Application::draw_frame() {
 		.signalSemaphoreCount = 1,
 		.pSignalSemaphores = &renderFinishedSemaphore
 	};
-	
+
+	if (vkResetFences(device, 1, &drawFence) != VK_SUCCESS) {
+		std::cerr << "Failed to reset draw fence\n";
+		return false;
+	}
 	if (vkQueueSubmit(graphicsQueue, 1, &submitInfo, drawFence) != VK_SUCCESS) {
 		std::cerr << "Failed to submit command buffer\n";
 		return false;
@@ -783,9 +787,42 @@ bool Application::draw_frame() {
 	}
 	return true;
 }
+void Application::cleanup_swapchain() {
+	if (swapchainImageViews != nullptr) {
+		for (uint32_t i = 0; i < swapchainImageCount; i++) if (swapchainImageViews[i] != VK_NULL_HANDLE) vkDestroyImageView(device, swapchainImageViews[i], nullptr);
+		delete[] swapchainImageViews;
+		swapchainImageViews = nullptr;
+	}
+	if (swapchainImages != nullptr) {
+		delete[] swapchainImages;
+		swapchainImages = nullptr;
+		swapchainImageCount = 0;
+	}
+	if (swapchain != VK_NULL_HANDLE) {
+		vkDestroySwapchainKHR(device, swapchain, nullptr);
+		swapchain = VK_NULL_HANDLE;
+	}
+}
+bool Application::recreate_swapchain() {
+	int width = 0, height = 0;
+	while (width == 0 || height == 0 && running) {
+		SDL_GetWindowSizeInPixels(window, &width, &height);
+	}
+	if (!running) return false;
+
+	if (vkDeviceWaitIdle(device) != VK_SUCCESS) {
+		std::cerr << "Failed to wait for device idle\n";
+		return false;
+	}
+	cleanup_swapchain();
+	if (!swapchain_init()) return false;
+	if (!swapchain_image_init()) return false;
+	if (!image_views_init()) return false;
+	return true;
+}
 
 void Application::main_loop() {
-	bool running = true;
+	running = true;
 	SDL_Event event;
 	std::cout << "Hello, World!\n";
 	while (running) {
@@ -797,17 +834,7 @@ void Application::main_loop() {
 	std::cout << "Goodbye, World!\n";
 }
 void Application::clean_up() {
-	if (swapchainImageViews != nullptr) {
-		for (uint32_t i = 0; i < swapchainImageCount; i++) if (swapchainImageViews[i] != VK_NULL_HANDLE) vkDestroyImageView(device, swapchainImageViews[i], nullptr);
-		delete[] swapchainImageViews;
-		swapchainImageViews = nullptr;
-	}
-	if (swapchainImages != nullptr) {
-		delete[] swapchainImages;
-		swapchainImages = nullptr;
-		swapchainImageCount = 0;
-	}
-	if (swapchain != VK_NULL_HANDLE) vkDestroySwapchainKHR(device, swapchain, nullptr);
+	cleanup_swapchain();
 	if (shaderModule != VK_NULL_HANDLE) vkDestroyShaderModule(device, shaderModule, nullptr);
 	if (pipelineLayout != VK_NULL_HANDLE) vkDestroyPipelineLayout(device, pipelineLayout, nullptr);
 	if (graphicsPipeline != VK_NULL_HANDLE) vkDestroyPipeline(device, graphicsPipeline, nullptr);

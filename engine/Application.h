@@ -13,6 +13,8 @@ private:
 	SDL_Window* window = nullptr;
 	bool window_init();
 
+	bool running = false;
+
 	// Vulkan
 	VkInstance instance = VK_NULL_HANDLE;
 
@@ -78,6 +80,8 @@ private:
 	);
 	bool sync_objects_init();
 	bool draw_frame();
+	bool recreate_swapchain();
+	void cleanup_swapchain();
 
 	void main_loop();
 	void clean_up();
