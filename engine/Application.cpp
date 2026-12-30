@@ -749,17 +749,24 @@ bool Application::draw_frame() {
 		std::cerr << "Failed to wait for in-flight fence\n";
 		return false;
 	}
-	
+
 	// get image
 	uint32_t imageIndex = 0;
 	VkResult result = vkAcquireNextImageKHR(device, swapchain, UINT64_MAX, presentCompleteSemaphores[frameIndex], VK_NULL_HANDLE, &imageIndex);
-	if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR) {
+	bool suboptimal = (result == VK_SUBOPTIMAL_KHR);
+	if (result == VK_ERROR_OUT_OF_DATE_KHR) {
 		return recreate_swapchain();
 	}
-	if (result != VK_SUCCESS) {
+	if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR) {
 		std::cerr << "Failed to acquire swapchain image: " << result << "\n";
 		return false;
 	}
+
+	if (vkResetFences(device, 1, &inFlightFences[frameIndex]) != VK_SUCCESS) {
+		std::cerr << "Failed to reset in-flight fence\n";
+		return false;
+	}
+
 	// reset command buffer
 	if (vkResetCommandBuffer(commandBuffers[frameIndex], 0) != VK_SUCCESS) {
 		std::cerr << "Failed to reset command buffer\n";
@@ -782,13 +789,10 @@ bool Application::draw_frame() {
 		.commandBufferCount = 1,
 		.pCommandBuffers = &commandBuffers[frameIndex],
 		.signalSemaphoreCount = 1,
-		.pSignalSemaphores = &renderFinishedSemaphores[frameIndex]
+		.pSignalSemaphores = &renderFinishedSemaphores[imageIndex]
 	};
 
-	if (vkResetFences(device, 1, &inFlightFences[frameIndex]) != VK_SUCCESS) {
-		std::cerr << "Failed to reset in-flight fence\n";
-		return false;
-	}
+	
 	if (vkQueueSubmit(graphicsQueue, 1, &submitInfo, inFlightFences[frameIndex]) != VK_SUCCESS) {
 		std::cerr << "Failed to submit command buffer\n";
 		return false;
@@ -805,13 +809,16 @@ bool Application::draw_frame() {
 	};
 
 	result = vkQueuePresentKHR(presentQueue, &presentInfo);
+	suboptimal = (suboptimal || (result == VK_SUBOPTIMAL_KHR));
 	if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR) {
 		if (!recreate_swapchain()) return false;
 	}else if (result != VK_SUCCESS) {
 		std::cerr << "Failed to present swapchain image: " << result << "\n";
 		return false;
 	}
-
+	if (suboptimal) {
+		return recreate_swapchain();
+	}
 	frameIndex = (frameIndex + 1) % MAX_FRAMES_IN_FLIGHT;
 	return true;
 }
@@ -833,15 +840,9 @@ void Application::cleanup_swapchain() {
 }
 bool Application::recreate_swapchain() {
 	int width = 0, height = 0;
+	SDL_GetWindowSizeInPixels(window, &width, &height);
 	while ((width == 0 || height == 0) && running) {
-		SDL_Event event;
-		if (!SDL_WaitEvent(&event)) {
-			return false;
-		}
-		if (event.type == SDL_EVENT_QUIT) {
-			running = false;
-			return false;
-		}
+		SDL_WaitEvent(nullptr);
 		SDL_GetWindowSizeInPixels(window, &width, &height);
 	}
 
@@ -849,10 +850,22 @@ bool Application::recreate_swapchain() {
 		std::cerr << "Failed to wait for device idle\n";
 		return false;
 	}
+	
+	// recreate swapchain and render finished semaphores
+	for (VkSemaphore semaphore : renderFinishedSemaphores) vkDestroySemaphore(device, semaphore, nullptr);
+	renderFinishedSemaphores.clear();
 	cleanup_swapchain();
 	if (!swapchain_init()) return false;
 	if (!swapchain_image_init()) return false;
 	if (!image_views_init()) return false;
+	renderFinishedSemaphores.resize(swapchainImageCount);
+	VkSemaphoreCreateInfo semaphoreInfo = {.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
+	for (uint32_t i = 0; i < swapchainImageCount; i++) {
+		if (vkCreateSemaphore(device, &semaphoreInfo, nullptr, &renderFinishedSemaphores[i]) != VK_SUCCESS) {
+			std::cerr << "Failed to create render finished smaphore\n";
+			return false;
+		}
+	}
 	return true;
 }
 
