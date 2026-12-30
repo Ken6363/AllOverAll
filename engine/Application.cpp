@@ -478,8 +478,15 @@ bool Application::graphics_pipeline_init() {
 	};
 
 	// vertex input
+	auto bindingDescription = Vertex::get_binding_description();
+	auto attributeDescriptions = Vertex::get_attribute_descriptions();
+
 	VkPipelineVertexInputStateCreateInfo vertexInputInfo = {
-		.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO
+		.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO,
+		.vertexBindingDescriptionCount = 1,
+		.pVertexBindingDescriptions = &bindingDescription,
+		.vertexAttributeDescriptionCount = static_cast<uint32_t>(attributeDescriptions.size()),
+		.pVertexAttributeDescriptions = attributeDescriptions.data()
 	};
 
 	// input assembly

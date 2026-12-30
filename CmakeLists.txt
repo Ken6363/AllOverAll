@@ -12,6 +12,7 @@ set(SHADERS_OUTPUT_DIR ${CMAKE_CURRENT_BINARY_DIR}/shaders)
 
 find_package(SDL3 CONFIG REQUIRED)
 find_package(Vulkan REQUIRED)
+find_package(glm CONFIG REQUIRED)
 
 find_program(SLANGC_EXECUTABLE NAMES slangc HINTS $ENV{VULKAN_SDK}/Bin REQUIRED)
 
@@ -39,4 +40,4 @@ add_executable(AllOverAll
 add_slang_shader_target(CompileShaders SOURCES ${SHADER_SLANG_SOURCES})
 add_dependencies(AllOverAll CompileShaders)
 
-target_link_libraries(AllOverAll PRIVATE SDL3::SDL3 Vulkan::Vulkan)
+target_link_libraries(AllOverAll PRIVATE SDL3::SDL3 Vulkan::Vulkan glm::glm)

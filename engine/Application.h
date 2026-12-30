@@ -1,7 +1,22 @@
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_vulkan.h>
 #include <vulkan/vulkan.h>
+#include <glm/glm.hpp>
 #include <vector>
+#include <array>
+
+
+struct Vertex {
+	glm::vec2 pos;
+	glm::vec3 color;
+	static VkVertexInputBindingDescription get_binding_description() {
+		return {.binding = 0, .stride = sizeof(Vertex), .inputRate = VK_VERTEX_INPUT_RATE_VERTEX};
+	}
+	static std::array<VkVertexInputAttributeDescription, 2> get_attribute_descriptions() {
+		return {{{.location = 0, .binding = 0, .format = VK_FORMAT_R32G32_SFLOAT, .offset = offsetof(Vertex, pos)},
+			{.location = 1, .binding = 0, .format = VK_FORMAT_R32G32B32_SFLOAT, .offset = offsetof(Vertex, color)}}};
+	}
+};
 
 constexpr uint32_t MAX_FRAMES_IN_FLIGHT = 2;
 
