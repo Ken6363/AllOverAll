@@ -5,6 +5,12 @@
 #include <filesystem>
 #include "Application.h"
 
+const std::vector<Vertex> vertices = {
+    {{0.0f, -0.5f}, {1.0f, 0.0f, 0.0f}},
+    {{0.5f, 0.5f}, {0.0f, 1.0f, 0.0f}},
+    {{-0.5f, 0.5f}, {0.0f, 0.0f, 1.0f}}
+};
+
 bool Application::init() {
 	if (!window_init()) return false;
 	if (!vulkan_init()) return false;
@@ -49,6 +55,7 @@ bool Application::vulkan_init() {
 	if (!shader_stages_init()) return false;
 	if (!graphics_pipeline_init()) return false;
 	if (!command_pool_init()) return false;
+	if (!vertex_buffer_init()) return false;
 	if (!command_buffers_init()) return false;
 	if (!sync_objects_init()) return false;
 	return true;
@@ -654,6 +661,10 @@ bool Application::command_buffer_record(uint32_t imageIndex) {
 	// bind pipeline
 	vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, graphicsPipeline);
 
+	// bind vertex buffer
+	VkDeviceSize offsets[] = {0};
+	vkCmdBindVertexBuffers(commandBuffer, 0, 1, &vertexBuffer, offsets);
+
 	// set viewport
 	VkViewport viewport = {
 		.x = 0.0f, .y = 0.0f,
@@ -672,7 +683,7 @@ bool Application::command_buffer_record(uint32_t imageIndex) {
 	vkCmdSetScissor(commandBuffer, 0, 1, &scissor);
 	
 	// draw
-	vkCmdDraw(commandBuffer, 3, 1, 0, 0);
+	vkCmdDraw(commandBuffer, static_cast<uint32_t>(vertices.size()), 1, 0, 0);
 
 	// END RENDERING
 	vkCmdEndRendering(commandBuffer);
@@ -875,6 +886,47 @@ bool Application::recreate_swapchain() {
 	}
 	return true;
 }
+bool Application::vertex_buffer_init() {
+	// vertex buffer
+	VkBufferCreateInfo bufferInfo = {
+		.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
+		.size = sizeof(vertices[0]) * vertices.size(),
+		.usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
+		.sharingMode = VK_SHARING_MODE_EXCLUSIVE
+	};
+	if (vkCreateBuffer(device, &bufferInfo, nullptr, &vertexBuffer) != VK_SUCCESS) {
+		std::cerr << "Failed to create vertex buffer\n";
+		return false;
+	}
+	// memory allocation
+	VkMemoryRequirements memRequirements{};
+	vkGetBufferMemoryRequirements(device, vertexBuffer, &memRequirements);
+	VkPhysicalDeviceMemoryProperties memProperties{};
+	vkGetPhysicalDeviceMemoryProperties(physicalDevice, &memProperties);
+	VkMemoryAllocateInfo memoryAllocateInfo = {
+		.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,
+		.allocationSize  = memRequirements.size,
+		.memoryTypeIndex = find_memory_type(memRequirements.memoryTypeBits, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)
+	};
+	if (vkAllocateMemory(device, &memoryAllocateInfo, nullptr, &vertexBufferMemory) != VK_SUCCESS) {
+		std::cerr << "Failed to allocate vertex buffer memory\n";
+		return false;
+	}
+	// write data into memory
+	void* data = nullptr;
+	if (vkMapMemory(device, vertexBufferMemory, 0, bufferInfo.size, 0, &data) != VK_SUCCESS) {
+		std::cerr << "Failed to map vertex buffer memory\n";
+		return false;
+	}
+	std::memcpy(data, vertices.data(), bufferInfo.size);
+	vkUnmapMemory(device, vertexBufferMemory);
+	if (vkBindBufferMemory(device, vertexBuffer, vertexBufferMemory, 0) != VK_SUCCESS) {
+		std::cerr << "Failed to bind vertex buffer memory\n";
+		return false;
+	}
+
+	return true;
+}
 
 void Application::main_loop() {
 	running = true;
@@ -905,4 +957,16 @@ void Application::clean_up() {
 	if (window != nullptr) SDL_DestroyWindow(window);
 	SDL_Quit();
 	return;
+}
+
+uint32_t Application::find_memory_type(uint32_t typeFilter, VkMemoryPropertyFlags properties) {
+	VkPhysicalDeviceMemoryProperties memProperties{};
+	vkGetPhysicalDeviceMemoryProperties(physicalDevice, &memProperties);
+	for (uint32_t i = 0; i < memProperties.memoryTypeCount; i++) {
+		if ((typeFilter & (1 << i)) && (memProperties.memoryTypes[i].propertyFlags & properties) == properties) {
+			return i;
+		}
+	}
+	std::cerr << "Failed to find suitable memory type\n";
+	return UINT32_MAX;
 }

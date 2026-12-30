@@ -74,6 +74,9 @@ private:
 
 	uint32_t frameIndex = 0;
 
+	VkBuffer vertexBuffer = VK_NULL_HANDLE;
+	VkDeviceMemory vertexBufferMemory = VK_NULL_HANDLE;
+
 	// Vulkan initialization
 	bool vulkan_init();
 	
@@ -91,6 +94,7 @@ private:
 	bool shader_stages_init();
 	bool graphics_pipeline_init();
 	bool command_pool_init();
+	bool vertex_buffer_init();
 	bool command_buffers_init();
 	bool command_buffer_record(uint32_t imageIndex);
 	void transition_image_layout(
@@ -106,4 +110,6 @@ private:
 
 	void main_loop();
 	void clean_up();
+
+	uint32_t find_memory_type(uint32_t typeFilter, VkMemoryPropertyFlags properties);
 };
