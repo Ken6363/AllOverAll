@@ -727,9 +727,13 @@ bool Application::sync_objects_init() {
 	return true;
 }
 bool Application::draw_frame() {
-	// fence
+	// wait for fence
 	if (vkWaitForFences(device, 1, &drawFence, VK_TRUE, UINT64_MAX) != VK_SUCCESS) {
 		std::cerr << "Failed to wait for draw fence\n";
+		return false;
+	}
+	if (vkResetFences(device, 1, &drawFence) != VK_SUCCESS) {
+		std::cerr << "Failed to reset draw fence\n";
 		return false;
 	}
 	
@@ -740,12 +744,13 @@ bool Application::draw_frame() {
 		return false;
 	}
 
-	// command buffer recording
+	// record command buffer
 	if (!command_buffer_record(imageIndex)) {
 		std::cerr << "Failed to command buffer recording\n";
 		return false;
 	}
 
+	// submit command buffer
 	VkPipelineStageFlags waitStage = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
 	VkSubmitInfo submitInfo = {
 		.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
@@ -757,12 +762,26 @@ bool Application::draw_frame() {
 		.signalSemaphoreCount = 1,
 		.pSignalSemaphores = &renderFinishedSemaphore
 	};
-
-	if (vkResetFences(device, 1, &drawFence) != VK_SUCCESS) {
-		std::cerr << "Failed to reset draw fence\n";
+	
+	if (vkQueueSubmit(graphicsQueue, 1, &submitInfo, drawFence) != VK_SUCCESS) {
+		std::cerr << "Failed to submit command buffer\n";
 		return false;
 	}
-	
+
+	// present image
+	VkPresentInfoKHR presentInfo = {
+		.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR,
+		.waitSemaphoreCount = 1,
+		.pWaitSemaphores = &renderFinishedSemaphore,
+		.swapchainCount = 1,
+		.pSwapchains = &swapchain,
+		.pImageIndices = &imageIndex
+	};
+	if (vkQueuePresentKHR(presentQueue, &presentInfo) != VK_SUCCESS) {
+		std::cerr << "Failed to present swapchain image\n";
+		return false;
+	}
+	return true;
 }
 
 void Application::main_loop() {
@@ -771,10 +790,9 @@ void Application::main_loop() {
 	std::cout << "Hello, World!\n";
 	while (running) {
 		while (SDL_PollEvent(&event)) {
-			if (event.type == SDL_EVENT_QUIT) {
-				running = false;
-			}
+			if (event.type == SDL_EVENT_QUIT) running = false;
 		}
+		if (!draw_frame()) break;
 	}
 	std::cout << "Goodbye, World!\n";
 }
