@@ -48,6 +48,10 @@ private:
 	VkCommandPool commandPool = VK_NULL_HANDLE;
 	VkCommandBuffer commandBuffer = VK_NULL_HANDLE;
 
+	VkSemaphore presentCompleteSemaphore = VK_NULL_HANDLE;
+	VkSemaphore renderFinishedSemaphore = VK_NULL_HANDLE;
+	VkFence drawFence = VK_NULL_HANDLE;
+
 	// Vulkan initialization
 	bool vulkan_init();
 	
@@ -70,9 +74,11 @@ private:
 	void transition_image_layout(uint32_t imageIndex,
 		VkImageLayout oldLayout, VkImageLayout newLayout,
 		VkAccessFlags2 srcAccessMask, VkAccessFlags2 dstAccessMask,
-		VkPipelineStageFlags2 srcStageMask, VkPipelineStageFlags2 dstStageMask);
+		VkPipelineStageFlags2 srcStageMask, VkPipelineStageFlags2 dstStageMask
+	);
+	bool sync_objects_init();
+	bool draw_frame();
 
 	void main_loop();
 	void clean_up();
-
 };
