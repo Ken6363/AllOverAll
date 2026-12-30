@@ -1,6 +1,9 @@
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_vulkan.h>
 #include <vulkan/vulkan.h>
+#include <vector>
+
+constexpr uint32_t MAX_FRAMES_IN_FLIGHT = 2;
 
 class Application {
 public:
@@ -48,11 +51,13 @@ private:
 	VkPipeline graphicsPipeline = VK_NULL_HANDLE;
 
 	VkCommandPool commandPool = VK_NULL_HANDLE;
-	VkCommandBuffer commandBuffer = VK_NULL_HANDLE;
+	std::vector<VkCommandBuffer> commandBuffers;
 
-	VkSemaphore presentCompleteSemaphore = VK_NULL_HANDLE;
-	VkSemaphore renderFinishedSemaphore = VK_NULL_HANDLE;
-	VkFence drawFence = VK_NULL_HANDLE;
+	std::vector<VkSemaphore> presentCompleteSemaphores;
+	std::vector<VkSemaphore> renderFinishedSemaphores;
+	std::vector<VkFence> inFlightFences;
+
+	uint32_t frameIndex = 0;
 
 	// Vulkan initialization
 	bool vulkan_init();
@@ -71,9 +76,10 @@ private:
 	bool shader_stages_init();
 	bool graphics_pipeline_init();
 	bool command_pool_init();
-	bool command_buffer_init();
+	bool command_buffers_init();
 	bool command_buffer_record(uint32_t imageIndex);
-	void transition_image_layout(uint32_t imageIndex,
+	void transition_image_layout(
+		VkCommandBuffer commandBuffer, uint32_t imageIndex,
 		VkImageLayout oldLayout, VkImageLayout newLayout,
 		VkAccessFlags2 srcAccessMask, VkAccessFlags2 dstAccessMask,
 		VkPipelineStageFlags2 srcStageMask, VkPipelineStageFlags2 dstStageMask

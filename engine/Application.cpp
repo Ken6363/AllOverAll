@@ -1,7 +1,6 @@
 #include <iostream>
 #include <cstring>
 #include <algorithm>
-#include <vector>
 #include <fstream>
 #include <filesystem>
 #include "Application.h"
@@ -50,7 +49,7 @@ bool Application::vulkan_init() {
 	if (!shader_stages_init()) return false;
 	if (!graphics_pipeline_init()) return false;
 	if (!command_pool_init()) return false;
-	if (!command_buffer_init()) return false;
+	if (!command_buffers_init()) return false;
 	if (!sync_objects_init()) return false;
 	return true;
 }
@@ -185,9 +184,14 @@ bool Application::logical_device_init() {
 		std::cerr << "Dynamic rendering is not supported\n";
 		return false;
 	}
+	if (supportedFeatures13.synchronization2 != VK_TRUE) {
+		std::cerr << "Synchronization2 is not supported\n";
+		return false;
+	}
 
 	VkPhysicalDeviceVulkan13Features enabledFeatures13 = {
 		.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES,
+		.synchronization2 = VK_TRUE,
 		.dynamicRendering = VK_TRUE
 	};
 
@@ -584,22 +588,24 @@ bool Application::command_pool_init() {
 	std::cout << "Command pool created successfully\n";
 	return true;
 }
-bool Application::command_buffer_init(){
+bool Application::command_buffers_init(){
 	// command buffer
+	commandBuffers.resize(MAX_FRAMES_IN_FLIGHT);
 	VkCommandBufferAllocateInfo allocInfo = {
 		.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
 		.commandPool = commandPool,
 		.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY,
-		.commandBufferCount = 1
+		.commandBufferCount = MAX_FRAMES_IN_FLIGHT
 	};
-	if (vkAllocateCommandBuffers(device, &allocInfo, &commandBuffer) != VK_SUCCESS) {
-		std::cerr << "Failed to allocate command buffer\n";
+	if (vkAllocateCommandBuffers(device, &allocInfo, commandBuffers.data()) != VK_SUCCESS) {
+		std::cerr << "Failed to allocate command buffers\n";
 		return false;
 	}
-	std::cout << "Command buffer allocated successfully\n";
+	std::cout << "Command buffers allocated successfully\n";
 	return true;
 }
 bool Application::command_buffer_record(uint32_t imageIndex) {
+	VkCommandBuffer commandBuffer = commandBuffers[frameIndex];
 	VkCommandBufferBeginInfo beginInfo = {
 		.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO
 	};
@@ -609,7 +615,7 @@ bool Application::command_buffer_record(uint32_t imageIndex) {
 	}
 
 	// image layout transition to vk::ImageLayout::eColorAttachmentOptimal
-	transition_image_layout(imageIndex,
+	transition_image_layout(commandBuffer, imageIndex,
 		VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
 		0, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
 		VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT
@@ -665,7 +671,7 @@ bool Application::command_buffer_record(uint32_t imageIndex) {
 	vkCmdEndRendering(commandBuffer);
 
 	// image layout transition to presentation layout
-	transition_image_layout(imageIndex,
+	transition_image_layout(commandBuffer, imageIndex,
 		VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
 		VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, 0,
 		VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_2_BOTTOM_OF_PIPE_BIT
@@ -677,7 +683,8 @@ bool Application::command_buffer_record(uint32_t imageIndex) {
 	}
 	return true;
 }
-void Application::transition_image_layout(uint32_t imageIndex,
+void Application::transition_image_layout(
+	VkCommandBuffer commandBuffer, uint32_t imageIndex,
 	VkImageLayout oldLayout, VkImageLayout newLayout,
 	VkAccessFlags2 srcAccessMask, VkAccessFlags2 dstAccessMask,
 	VkPipelineStageFlags2 srcStageMask, VkPipelineStageFlags2 dstStageMask
@@ -703,44 +710,59 @@ void Application::transition_image_layout(uint32_t imageIndex,
 	vkCmdPipelineBarrier2(commandBuffer, &dependencyInfo);
 }
 bool Application::sync_objects_init() {
-	// create semaphores
+	renderFinishedSemaphores.resize(swapchainImageCount);
+	presentCompleteSemaphores.resize(MAX_FRAMES_IN_FLIGHT);
+	inFlightFences.resize(MAX_FRAMES_IN_FLIGHT);
+
+	// info setup
 	VkSemaphoreCreateInfo semaphoreInfo = {.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
-	if (vkCreateSemaphore(device, &semaphoreInfo, nullptr, &presentCompleteSemaphore) != VK_SUCCESS) {
-		std::cerr << "Failed to create present complete semaphore\n";
-		return false;
+	VkFenceCreateInfo fenceInfo = {
+			.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO,
+			.flags = VK_FENCE_CREATE_SIGNALED_BIT
+		};
+
+	// create per swapchain image
+	for (uint32_t i = 0; i < swapchainImageCount; i++) {
+		if (vkCreateSemaphore(device, &semaphoreInfo, nullptr, &renderFinishedSemaphores[i]) != VK_SUCCESS) {
+			std::cerr << "Failed to create render finished smaphore\n";
+			return false;
+		}
 	}
-	if (vkCreateSemaphore(device, &semaphoreInfo, nullptr, &renderFinishedSemaphore) != VK_SUCCESS) {
-		std::cerr << "Failed to create render finished smaphore\n";
-		return false;
+	// create per frames in flight
+	for (uint32_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
+		if (vkCreateSemaphore(device, &semaphoreInfo, nullptr, &presentCompleteSemaphores[i]) != VK_SUCCESS) {
+			std::cerr << "Failed to create present complete semaphore\n";
+			return false;
+		}
+		if (vkCreateFence(device, &fenceInfo, nullptr, &inFlightFences[i]) != VK_SUCCESS) {
+			std::cerr << "Failed to create in-flight fence\n";
+			return false;
+		}
 	}
 
-	// create fence
-	VkFenceCreateInfo fenceInfo = {
-		.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO,
-		.flags = VK_FENCE_CREATE_SIGNALED_BIT
-	};
-	if (vkCreateFence(device, &fenceInfo, nullptr, &drawFence) != VK_SUCCESS) {
-		std::cerr << "Failed to create draw fence\n";
-		return false;
-	}
 	std::cout << "Synchronization objects created successfully\n";
 	return true;
 }
 bool Application::draw_frame() {
 	// wait for fence
-	if (vkWaitForFences(device, 1, &drawFence, VK_TRUE, UINT64_MAX) != VK_SUCCESS) {
-		std::cerr << "Failed to wait for draw fence\n";
+	if (vkWaitForFences(device, 1, &inFlightFences[frameIndex], VK_TRUE, UINT64_MAX) != VK_SUCCESS) {
+		std::cerr << "Failed to wait for in-flight fence\n";
 		return false;
 	}
 	
-	// get image index
+	// get image
 	uint32_t imageIndex = 0;
-	VkResult result = vkAcquireNextImageKHR(device, swapchain, UINT64_MAX, presentCompleteSemaphore, VK_NULL_HANDLE, &imageIndex);
-	if (result == VK_ERROR_OUT_OF_DATE_KHR) {
+	VkResult result = vkAcquireNextImageKHR(device, swapchain, UINT64_MAX, presentCompleteSemaphores[frameIndex], VK_NULL_HANDLE, &imageIndex);
+	if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR) {
 		return recreate_swapchain();
 	}
-	if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR) {
-		std::cerr << "Failed to acquire swapchain image\n";
+	if (result != VK_SUCCESS) {
+		std::cerr << "Failed to acquire swapchain image: " << result << "\n";
+		return false;
+	}
+	// reset command buffer
+	if (vkResetCommandBuffer(commandBuffers[frameIndex], 0) != VK_SUCCESS) {
+		std::cerr << "Failed to reset command buffer\n";
 		return false;
 	}
 
@@ -755,19 +777,19 @@ bool Application::draw_frame() {
 	VkSubmitInfo submitInfo = {
 		.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
 		.waitSemaphoreCount = 1,
-		.pWaitSemaphores = &presentCompleteSemaphore,
+		.pWaitSemaphores = &presentCompleteSemaphores[frameIndex],
 		.pWaitDstStageMask = &waitStage,
 		.commandBufferCount = 1,
-		.pCommandBuffers = &commandBuffer,
+		.pCommandBuffers = &commandBuffers[frameIndex],
 		.signalSemaphoreCount = 1,
-		.pSignalSemaphores = &renderFinishedSemaphore
+		.pSignalSemaphores = &renderFinishedSemaphores[frameIndex]
 	};
 
-	if (vkResetFences(device, 1, &drawFence) != VK_SUCCESS) {
-		std::cerr << "Failed to reset draw fence\n";
+	if (vkResetFences(device, 1, &inFlightFences[frameIndex]) != VK_SUCCESS) {
+		std::cerr << "Failed to reset in-flight fence\n";
 		return false;
 	}
-	if (vkQueueSubmit(graphicsQueue, 1, &submitInfo, drawFence) != VK_SUCCESS) {
+	if (vkQueueSubmit(graphicsQueue, 1, &submitInfo, inFlightFences[frameIndex]) != VK_SUCCESS) {
 		std::cerr << "Failed to submit command buffer\n";
 		return false;
 	}
@@ -776,15 +798,21 @@ bool Application::draw_frame() {
 	VkPresentInfoKHR presentInfo = {
 		.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR,
 		.waitSemaphoreCount = 1,
-		.pWaitSemaphores = &renderFinishedSemaphore,
+		.pWaitSemaphores = &renderFinishedSemaphores[imageIndex],
 		.swapchainCount = 1,
 		.pSwapchains = &swapchain,
 		.pImageIndices = &imageIndex
 	};
-	if (vkQueuePresentKHR(presentQueue, &presentInfo) != VK_SUCCESS) {
-		std::cerr << "Failed to present swapchain image\n";
+
+	result = vkQueuePresentKHR(presentQueue, &presentInfo);
+	if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR) {
+		if (!recreate_swapchain()) return false;
+	}else if (result != VK_SUCCESS) {
+		std::cerr << "Failed to present swapchain image: " << result << "\n";
 		return false;
 	}
+
+	frameIndex = (frameIndex + 1) % MAX_FRAMES_IN_FLIGHT;
 	return true;
 }
 void Application::cleanup_swapchain() {
@@ -805,10 +833,17 @@ void Application::cleanup_swapchain() {
 }
 bool Application::recreate_swapchain() {
 	int width = 0, height = 0;
-	while (width == 0 || height == 0 && running) {
+	while ((width == 0 || height == 0) && running) {
+		SDL_Event event;
+		if (!SDL_WaitEvent(&event)) {
+			return false;
+		}
+		if (event.type == SDL_EVENT_QUIT) {
+			running = false;
+			return false;
+		}
 		SDL_GetWindowSizeInPixels(window, &width, &height);
 	}
-	if (!running) return false;
 
 	if (vkDeviceWaitIdle(device) != VK_SUCCESS) {
 		std::cerr << "Failed to wait for device idle\n";
@@ -834,14 +869,15 @@ void Application::main_loop() {
 	std::cout << "Goodbye, World!\n";
 }
 void Application::clean_up() {
+	if (device != VK_NULL_HANDLE) vkDeviceWaitIdle(device);
 	cleanup_swapchain();
 	if (shaderModule != VK_NULL_HANDLE) vkDestroyShaderModule(device, shaderModule, nullptr);
 	if (pipelineLayout != VK_NULL_HANDLE) vkDestroyPipelineLayout(device, pipelineLayout, nullptr);
 	if (graphicsPipeline != VK_NULL_HANDLE) vkDestroyPipeline(device, graphicsPipeline, nullptr);
 	if (commandPool != VK_NULL_HANDLE) vkDestroyCommandPool(device, commandPool, nullptr);
-	if (drawFence != VK_NULL_HANDLE) vkDestroyFence(device, drawFence, nullptr);
-	if (renderFinishedSemaphore != VK_NULL_HANDLE) vkDestroySemaphore(device, renderFinishedSemaphore, nullptr);
-	if (presentCompleteSemaphore != VK_NULL_HANDLE) vkDestroySemaphore(device, presentCompleteSemaphore, nullptr);
+	for (VkFence inFlightFence : inFlightFences) if (inFlightFence != VK_NULL_HANDLE) vkDestroyFence(device, inFlightFence, nullptr);
+	for (VkSemaphore renderFinishedSemaphore : renderFinishedSemaphores) if (renderFinishedSemaphore != VK_NULL_HANDLE) vkDestroySemaphore(device, renderFinishedSemaphore, nullptr);
+	for (VkSemaphore presentCompleteSemaphore : presentCompleteSemaphores) if (presentCompleteSemaphore != VK_NULL_HANDLE) vkDestroySemaphore(device, presentCompleteSemaphore, nullptr);
 	if (device != VK_NULL_HANDLE) vkDestroyDevice(device, nullptr);
 	if (surface != VK_NULL_HANDLE) vkDestroySurfaceKHR(instance, surface, nullptr);
 	if (instance != VK_NULL_HANDLE) vkDestroyInstance(instance, nullptr);
