@@ -888,42 +888,19 @@ bool Application::recreate_swapchain() {
 }
 bool Application::vertex_buffer_init() {
 	// vertex buffer
-	VkBufferCreateInfo bufferInfo = {
-		.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
-		.size = sizeof(vertices[0]) * vertices.size(),
-		.usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
-		.sharingMode = VK_SHARING_MODE_EXCLUSIVE
-	};
-	if (vkCreateBuffer(device, &bufferInfo, nullptr, &vertexBuffer) != VK_SUCCESS) {
+	VkDeviceSize bufferSize = sizeof(vertices[0]) * vertices.size();
+	if (!create_buffer(vertexBuffer, vertexBufferMemory, bufferSize, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)) {
 		std::cerr << "Failed to create vertex buffer\n";
 		return false;
 	}
-	// memory allocation
-	VkMemoryRequirements memRequirements{};
-	vkGetBufferMemoryRequirements(device, vertexBuffer, &memRequirements);
-	VkPhysicalDeviceMemoryProperties memProperties{};
-	vkGetPhysicalDeviceMemoryProperties(physicalDevice, &memProperties);
-	VkMemoryAllocateInfo memoryAllocateInfo = {
-		.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,
-		.allocationSize  = memRequirements.size,
-		.memoryTypeIndex = find_memory_type(memRequirements.memoryTypeBits, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)
-	};
-	if (vkAllocateMemory(device, &memoryAllocateInfo, nullptr, &vertexBufferMemory) != VK_SUCCESS) {
-		std::cerr << "Failed to allocate vertex buffer memory\n";
-		return false;
-	}
 	// write data into memory
-	void* data = nullptr;
-	if (vkMapMemory(device, vertexBufferMemory, 0, bufferInfo.size, 0, &data) != VK_SUCCESS) {
+	void* dataStaging = nullptr;
+	if (vkMapMemory(device, vertexBufferMemory, 0, bufferSize, 0, &dataStaging) != VK_SUCCESS) {
 		std::cerr << "Failed to map vertex buffer memory\n";
 		return false;
 	}
-	std::memcpy(data, vertices.data(), bufferInfo.size);
+	std::memcpy(dataStaging, vertices.data(), bufferSize);
 	vkUnmapMemory(device, vertexBufferMemory);
-	if (vkBindBufferMemory(device, vertexBuffer, vertexBufferMemory, 0) != VK_SUCCESS) {
-		std::cerr << "Failed to bind vertex buffer memory\n";
-		return false;
-	}
 	std::cout << "Vertex buffer created successfully\n";
 	return true;
 }
@@ -969,4 +946,48 @@ uint32_t Application::find_memory_type(uint32_t typeFilter, VkMemoryPropertyFlag
 	}
 	std::cerr << "Failed to find suitable memory type\n";
 	return UINT32_MAX;
+}
+
+bool Application::create_buffer(VkBuffer& buffer, VkDeviceMemory& bufferMemory, VkDeviceSize size, VkBufferUsageFlags usage, VkMemoryPropertyFlags properties) {
+	// create buffer
+	VkBufferCreateInfo bufferInfo = {
+		.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
+		.size = size,
+		.usage = usage,
+		.sharingMode = VK_SHARING_MODE_EXCLUSIVE
+	};
+	if (vkCreateBuffer(device, &bufferInfo, nullptr, &buffer) != VK_SUCCESS) {
+		std::cerr << "Failed to create buffer\n";
+		return false;
+	}
+
+	// memory requirements
+	VkMemoryRequirements memRequirements{};
+	vkGetBufferMemoryRequirements(device, buffer, &memRequirements);
+
+	// gets suitable memory type
+	uint32_t memoryTypeIndex = find_memory_type(memRequirements.memoryTypeBits, properties);
+	if (memoryTypeIndex == UINT32_MAX) {
+		std::cerr << "Failed to find suitable buffer memory type\n";
+		return false;
+	}
+
+	// allocate memory
+	VkMemoryAllocateInfo memoryAllocateInfo = {
+		.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,
+		.allocationSize  = memRequirements.size,
+		.memoryTypeIndex = memoryTypeIndex
+	};
+	if (vkAllocateMemory(device, &memoryAllocateInfo, nullptr, &bufferMemory) != VK_SUCCESS) {
+		std::cerr << "Failed to allocate buffer memory\n";
+		return false;
+	}
+
+	// bind memory to buffer
+	if (vkBindBufferMemory(device, buffer, bufferMemory, 0) != VK_SUCCESS) {
+		std::cerr << "Failed to bind buffer memory\n";
+		return false;
+	}
+
+	return true;
 }
