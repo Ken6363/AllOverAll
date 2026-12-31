@@ -887,20 +887,32 @@ bool Application::recreate_swapchain() {
 	return true;
 }
 bool Application::vertex_buffer_init() {
-	// vertex buffer
 	VkDeviceSize bufferSize = sizeof(vertices[0]) * vertices.size();
-	if (!create_buffer(vertexBuffer, vertexBufferMemory, bufferSize, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)) {
+
+	// temporary staging buffer
+	VkBuffer stagingBuffer = VK_NULL_HANDLE;
+	VkDeviceMemory stagingBufferMemory = VK_NULL_HANDLE;
+	if (!create_buffer(stagingBuffer, stagingBufferMemory, bufferSize, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)) {
+		std::cerr << "Failed to create staging buffer";
+		return false;
+	}
+	// write data into staging buffer memory
+	void* dataStaging = nullptr;
+	if (vkMapMemory(device, stagingBufferMemory, 0, bufferSize, 0, &dataStaging) != VK_SUCCESS) {
+		std::cerr << "Failed to map staging buffer memory\n";
+		return false;
+	}
+	std::memcpy(dataStaging, vertices.data(), static_cast<size_t>(bufferSize));
+	vkUnmapMemory(device, stagingBufferMemory);
+
+	// vertex buffer
+	if (!create_buffer(vertexBuffer, vertexBufferMemory, bufferSize, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)) {
 		std::cerr << "Failed to create vertex buffer\n";
 		return false;
 	}
-	// write data into memory
-	void* dataStaging = nullptr;
-	if (vkMapMemory(device, vertexBufferMemory, 0, bufferSize, 0, &dataStaging) != VK_SUCCESS) {
-		std::cerr << "Failed to map vertex buffer memory\n";
-		return false;
-	}
-	std::memcpy(dataStaging, vertices.data(), bufferSize);
-	vkUnmapMemory(device, vertexBufferMemory);
+
+	copy_buffer(stagingBuffer, vertexBuffer, bufferSize);
+
 	std::cout << "Vertex buffer created successfully\n";
 	return true;
 }
@@ -948,7 +960,7 @@ uint32_t Application::find_memory_type(uint32_t typeFilter, VkMemoryPropertyFlag
 	return UINT32_MAX;
 }
 
-bool Application::create_buffer(VkBuffer& buffer, VkDeviceMemory& bufferMemory, VkDeviceSize size, VkBufferUsageFlags usage, VkMemoryPropertyFlags properties) {
+bool Application::create_buffer(VkBuffer &buffer, VkDeviceMemory &bufferMemory, VkDeviceSize size, VkBufferUsageFlags usage, VkMemoryPropertyFlags properties) {
 	// create buffer
 	VkBufferCreateInfo bufferInfo = {
 		.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
@@ -989,5 +1001,48 @@ bool Application::create_buffer(VkBuffer& buffer, VkDeviceMemory& bufferMemory, 
 		return false;
 	}
 
+	return true;
+}
+bool Application::copy_buffer(VkBuffer &srcBuffer, VkBuffer &dstBuffer, VkDeviceSize size) {
+	// allocate command copy buffer
+	VkCommandBufferAllocateInfo allocInfo = {
+		.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
+		.commandPool = commandPool,
+		.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY,
+		.commandBufferCount = 1
+	};
+	VkCommandBuffer commandCopyBuffer = VK_NULL_HANDLE;
+	if (vkAllocateCommandBuffers(device, &allocInfo, &commandCopyBuffer) != VK_SUCCESS) {
+		std::cout << "Failed to allocate command copy buffer\n";
+		return false;
+	}
+	// begin command buffer
+	VkCommandBufferBeginInfo beginInfo = {
+		.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
+		.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT
+	};
+	if (vkBeginCommandBuffer(commandCopyBuffer, &beginInfo) != VK_SUCCESS) {
+		std::cerr << "Failed to begin command copy buffer recording\n";
+		return false;
+	}
+	// copy buffer
+	VkBufferCopy copyRegion = {.srcOffset = 0, .dstOffset = 0, .size = size};
+	vkCmdCopyBuffer(commandCopyBuffer, srcBuffer, dstBuffer, 1, &copyRegion);
+
+	// end command buffer
+	vkEndCommandBuffer(commandCopyBuffer);
+
+	// submit command buffer
+	VkSubmitInfo submitInfo = {
+		.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
+		.commandBufferCount = 1,
+		.pCommandBuffers = &commandCopyBuffer
+	};
+	if (vkQueueSubmit(graphicsQueue, 1, &submitInfo, VK_NULL_HANDLE) != VK_SUCCESS) {
+		std::cerr << "Failed to submit buffer copy command\n";
+		return false;
+	}
+	vkQueueWaitIdle(graphicsQueue);
+	vkFreeCommandBuffers(device, commandPool, 1, &commandCopyBuffer);
 	return true;
 }
