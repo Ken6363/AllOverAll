@@ -1,8 +1,3 @@
-#include <iostream>
-#include <cstring>
-#include <algorithm>
-#include <fstream>
-#include <filesystem>
 #include "Application.h"
 
 const std::vector<Vertex> vertices = {
@@ -63,6 +58,7 @@ bool Application::vulkan_init() {
 	if (!command_pool_init()) return false;
 	if (!vertex_buffer_init()) return false;
 	if (!index_buffer_init()) return false;
+	if (!uniform_buffers_init()) return false;
 	if (!command_buffers_init()) return false;
 	if (!sync_objects_init()) return false;
 	return true;
@@ -434,37 +430,7 @@ bool Application::shader_modules_init() {
 	return true;
 }
 
-bool Application::shader_module_create(const char *filepath, VkShaderModule &shaderModule) {
-	// read shader, get code
-	std::ifstream file(filepath, std::ios::ate | std::ios::binary);
-	std::string shaderName= std::filesystem::path(filepath).filename().string();
-	if (!file.is_open()) {
-		std::cerr << "Failed to open shader file: " << shaderName << "\n";
-		return false;
-	}
-	size_t fileSize = static_cast<size_t>(file.tellg());
-	if (fileSize == 0 || fileSize % sizeof(uint32_t) != 0) {
-		std::cerr << "Invalid file size: " << shaderName << "\n";
-		return false;
-	}
-	std::vector<char> shaderCode(fileSize);
-	file.seekg(0, std::ios::beg);
-	file.read(shaderCode.data(), static_cast<std::streamsize>(fileSize));
-	file.close();
-	// create shader module
-	VkShaderModuleCreateInfo ShaderModuleCreateInfo{};
-	ShaderModuleCreateInfo = {
-		.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,
-		.codeSize = shaderCode.size(),
-		.pCode = reinterpret_cast<const uint32_t*>(shaderCode.data())
-	};
-	if (vkCreateShaderModule(device, &ShaderModuleCreateInfo, nullptr, &shaderModule) != VK_SUCCESS) {
-		std::cerr << "Failed to create shader module: " << shaderName << "\n";
-		return false;
-	}
-	std::cout << "Shader module created: " << shaderName << "\n"; 
-	return true;
-}
+
 bool Application::shader_stages_init() {
 	// create shader stages
 	shaderStages[0] = {
@@ -696,9 +662,9 @@ bool Application::command_buffer_record(uint32_t imageIndex) {
 
 	// set viewport
 	VkViewport viewport = {
-		.x = 0.0f, .y = 0.0f,
+		.x = 0.0f, .y = static_cast<float>(swapchainExtent.height),
 		.width = static_cast<float>(swapchainExtent.width),
-		.height = static_cast<float>(swapchainExtent.height),
+		.height = -static_cast<float>(swapchainExtent.height),
 		.minDepth = 0.0f,
 		.maxDepth = 1.0f
 	};
@@ -826,6 +792,9 @@ bool Application::draw_frame() {
 		return false;
 	}
 
+	// update uniform buffer
+	update_uniform_buffer(frameIndex);
+
 	// submit command buffer
 	VkPipelineStageFlags waitStage = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
 	VkSubmitInfo submitInfo = {
@@ -838,7 +807,6 @@ bool Application::draw_frame() {
 		.signalSemaphoreCount = 1,
 		.pSignalSemaphores = &renderFinishedSemaphores[imageIndex]
 	};
-
 	
 	if (vkQueueSubmit(graphicsQueue, 1, &submitInfo, inFlightFences[frameIndex]) != VK_SUCCESS) {
 		std::cerr << "Failed to submit command buffer\n";
@@ -869,52 +837,7 @@ bool Application::draw_frame() {
 	frameIndex = (frameIndex + 1) % MAX_FRAMES_IN_FLIGHT;
 	return true;
 }
-void Application::cleanup_swapchain() {
-	if (swapchainImageViews != nullptr) {
-		for (uint32_t i = 0; i < swapchainImageCount; i++) if (swapchainImageViews[i] != VK_NULL_HANDLE) vkDestroyImageView(device, swapchainImageViews[i], nullptr);
-		delete[] swapchainImageViews;
-		swapchainImageViews = nullptr;
-	}
-	if (swapchainImages != nullptr) {
-		delete[] swapchainImages;
-		swapchainImages = nullptr;
-		swapchainImageCount = 0;
-	}
-	if (swapchain != VK_NULL_HANDLE) {
-		vkDestroySwapchainKHR(device, swapchain, nullptr);
-		swapchain = VK_NULL_HANDLE;
-	}
-}
-bool Application::recreate_swapchain() {
-	int width = 0, height = 0;
-	SDL_GetWindowSizeInPixels(window, &width, &height);
-	while ((width == 0 || height == 0) && running) {
-		SDL_WaitEvent(nullptr);
-		SDL_GetWindowSizeInPixels(window, &width, &height);
-	}
 
-	if (vkDeviceWaitIdle(device) != VK_SUCCESS) {
-		std::cerr << "Failed to wait for device idle\n";
-		return false;
-	}
-	
-	// recreate swapchain and render finished semaphores
-	for (VkSemaphore semaphore : renderFinishedSemaphores) vkDestroySemaphore(device, semaphore, nullptr);
-	renderFinishedSemaphores.clear();
-	cleanup_swapchain();
-	if (!swapchain_init()) return false;
-	if (!swapchain_image_init()) return false;
-	if (!image_views_init()) return false;
-	renderFinishedSemaphores.resize(swapchainImageCount);
-	VkSemaphoreCreateInfo semaphoreInfo = {.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
-	for (uint32_t i = 0; i < swapchainImageCount; i++) {
-		if (vkCreateSemaphore(device, &semaphoreInfo, nullptr, &renderFinishedSemaphores[i]) != VK_SUCCESS) {
-			std::cerr << "Failed to create render finished smaphore\n";
-			return false;
-		}
-	}
-	return true;
-}
 bool Application::vertex_buffer_init() {
 	VkDeviceSize bufferSize = sizeof(vertices[0]) * vertices.size();
 
@@ -998,6 +921,9 @@ bool Application::index_buffer_init() {
 	return true;
 }
 bool Application::uniform_buffers_init() {
+	uniformBuffers.resize(MAX_FRAMES_IN_FLIGHT, VK_NULL_HANDLE);
+	uniformBuffersMemory.resize(MAX_FRAMES_IN_FLIGHT, VK_NULL_HANDLE);
+	uniformBuffersMapped.resize(MAX_FRAMES_IN_FLIGHT, nullptr);
 	for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
 		VkDeviceSize bufferSize = sizeof(UniformBufferObject);
 		if (!create_buffer(uniformBuffers[i], uniformBuffersMemory[i], bufferSize, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)) {
@@ -1030,8 +956,8 @@ void Application::clean_up() {
 
 	cleanup_swapchain();
 	if (shaderModule != VK_NULL_HANDLE) vkDestroyShaderModule(device, shaderModule, nullptr);
-	if (pipelineLayout != VK_NULL_HANDLE) vkDestroyPipelineLayout(device, pipelineLayout, nullptr);
 	if (graphicsPipeline != VK_NULL_HANDLE) vkDestroyPipeline(device, graphicsPipeline, nullptr);
+	if (pipelineLayout != VK_NULL_HANDLE) vkDestroyPipelineLayout(device, pipelineLayout, nullptr);
 	if (commandPool != VK_NULL_HANDLE) vkDestroyCommandPool(device, commandPool, nullptr);
 	for (VkFence inFlightFence : inFlightFences) if (inFlightFence != VK_NULL_HANDLE) vkDestroyFence(device, inFlightFence, nullptr);
 	for (VkSemaphore renderFinishedSemaphore : renderFinishedSemaphores) if (renderFinishedSemaphore != VK_NULL_HANDLE) vkDestroySemaphore(device, renderFinishedSemaphore, nullptr);
@@ -1054,6 +980,8 @@ void Application::clean_up() {
 	return;
 }
 
+
+// abstracted funtions
 uint32_t Application::find_memory_type(uint32_t typeFilter, VkMemoryPropertyFlags properties) {
 	VkPhysicalDeviceMemoryProperties memProperties{};
 	vkGetPhysicalDeviceMemoryProperties(physicalDevice, &memProperties);
@@ -1065,7 +993,83 @@ uint32_t Application::find_memory_type(uint32_t typeFilter, VkMemoryPropertyFlag
 	std::cerr << "Failed to find suitable memory type\n";
 	return UINT32_MAX;
 }
+bool Application::shader_module_create(const char *filepath, VkShaderModule &shaderModule) {
+	// read shader, get code
+	std::ifstream file(filepath, std::ios::ate | std::ios::binary);
+	std::string shaderName= std::filesystem::path(filepath).filename().string();
+	if (!file.is_open()) {
+		std::cerr << "Failed to open shader file: " << shaderName << "\n";
+		return false;
+	}
+	size_t fileSize = static_cast<size_t>(file.tellg());
+	if (fileSize == 0 || fileSize % sizeof(uint32_t) != 0) {
+		std::cerr << "Invalid file size: " << shaderName << "\n";
+		return false;
+	}
+	std::vector<char> shaderCode(fileSize);
+	file.seekg(0, std::ios::beg);
+	file.read(shaderCode.data(), static_cast<std::streamsize>(fileSize));
+	file.close();
+	// create shader module
+	VkShaderModuleCreateInfo ShaderModuleCreateInfo{};
+	ShaderModuleCreateInfo = {
+		.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,
+		.codeSize = shaderCode.size(),
+		.pCode = reinterpret_cast<const uint32_t*>(shaderCode.data())
+	};
+	if (vkCreateShaderModule(device, &ShaderModuleCreateInfo, nullptr, &shaderModule) != VK_SUCCESS) {
+		std::cerr << "Failed to create shader module: " << shaderName << "\n";
+		return false;
+	}
+	std::cout << "Shader module created: " << shaderName << "\n"; 
+	return true;
+}
+void Application::cleanup_swapchain() {
+	if (swapchainImageViews != nullptr) {
+		for (uint32_t i = 0; i < swapchainImageCount; i++) if (swapchainImageViews[i] != VK_NULL_HANDLE) vkDestroyImageView(device, swapchainImageViews[i], nullptr);
+		delete[] swapchainImageViews;
+		swapchainImageViews = nullptr;
+	}
+	if (swapchainImages != nullptr) {
+		delete[] swapchainImages;
+		swapchainImages = nullptr;
+		swapchainImageCount = 0;
+	}
+	if (swapchain != VK_NULL_HANDLE) {
+		vkDestroySwapchainKHR(device, swapchain, nullptr);
+		swapchain = VK_NULL_HANDLE;
+	}
+}
+bool Application::recreate_swapchain() {
+	int width = 0, height = 0;
+	SDL_GetWindowSizeInPixels(window, &width, &height);
+	while ((width == 0 || height == 0) && running) {
+		SDL_WaitEvent(nullptr);
+		SDL_GetWindowSizeInPixels(window, &width, &height);
+	}
 
+	if (vkDeviceWaitIdle(device) != VK_SUCCESS) {
+		std::cerr << "Failed to wait for device idle\n";
+		return false;
+	}
+	
+	// recreate swapchain and render finished semaphores
+	for (VkSemaphore semaphore : renderFinishedSemaphores) vkDestroySemaphore(device, semaphore, nullptr);
+	renderFinishedSemaphores.clear();
+	cleanup_swapchain();
+	if (!swapchain_init()) return false;
+	if (!swapchain_image_init()) return false;
+	if (!image_views_init()) return false;
+	renderFinishedSemaphores.resize(swapchainImageCount);
+	VkSemaphoreCreateInfo semaphoreInfo = {.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
+	for (uint32_t i = 0; i < swapchainImageCount; i++) {
+		if (vkCreateSemaphore(device, &semaphoreInfo, nullptr, &renderFinishedSemaphores[i]) != VK_SUCCESS) {
+			std::cerr << "Failed to create render finished smaphore\n";
+			return false;
+		}
+	}
+	return true;
+}
 bool Application::create_buffer(VkBuffer &buffer, VkDeviceMemory &bufferMemory, VkDeviceSize size, VkBufferUsageFlags usage, VkMemoryPropertyFlags properties) {
 	// create buffer
 	VkBufferCreateInfo bufferInfo = {
@@ -1162,4 +1166,14 @@ bool Application::copy_buffer(VkBuffer &srcBuffer, VkBuffer &dstBuffer, VkDevice
 
 	vkFreeCommandBuffers(device, commandPool, 1, &commandCopyBuffer);
 	return true;
+}
+void Application::update_uniform_buffer(uint32_t currentImage) {
+	static auto startTime = std::chrono::steady_clock::now();
+	auto currentTime = std::chrono::steady_clock::now();
+	float time = std::chrono::duration<float, std::chrono::seconds::period>(currentTime - startTime).count();
+	UniformBufferObject ubo{};
+	ubo.model = glm::rotate(glm::mat4(1.0f), time * glm::radians(90.0f), glm::vec3(0.0f, 0.0f, 1.0f));
+	ubo.view = lookAt(glm::vec3(2.0f, 2.0f, 2.0f), glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 0.0f, 1.0f));
+	ubo.proj = glm::perspective(glm::radians(45.0f), static_cast<float>(swapchainExtent.width) / static_cast<float>(swapchainExtent.height), 0.1f, 10.0f);
+	memcpy(uniformBuffersMapped[currentImage], &ubo, sizeof(ubo));
 }

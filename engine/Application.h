@@ -1,9 +1,17 @@
+#include <iostream>
+#include <cstring>
+#include <algorithm>
+#include <fstream>
+#include <filesystem>
+#include <chrono>
+#include <vector>
+#include <array>
+
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_vulkan.h>
 #include <vulkan/vulkan.h>
 #include <glm/glm.hpp>
-#include <vector>
-#include <array>
+#include <glm/gtc/matrix_transform.hpp>
 
 struct Vertex {
 	glm::vec2 pos;
@@ -40,9 +48,7 @@ private:
 
 	// Vulkan
 	VkInstance instance = VK_NULL_HANDLE;
-
 	VkSurfaceKHR surface = VK_NULL_HANDLE;
-
 	VkPhysicalDevice physicalDevice = VK_NULL_HANDLE;
 
 	VkQueue graphicsQueue = VK_NULL_HANDLE;
@@ -103,7 +109,6 @@ private:
 	bool swapchain_image_init();
 	bool image_views_init();
 	bool shader_modules_init();
-	bool shader_module_create(const char *filepath, VkShaderModule &shaderModule);
 	bool shader_stages_init();
 	bool descriptor_set_layout_init();
 	bool graphics_pipeline_init();
@@ -112,22 +117,27 @@ private:
 	bool index_buffer_init();
 	bool uniform_buffers_init();
 	bool command_buffers_init();
+	bool sync_objects_init();
+
+	void main_loop();
+
+	bool draw_frame();
 	bool command_buffer_record(uint32_t imageIndex);
+
+	void clean_up();
+
+	// abstracted funtions
+	bool shader_module_create(const char *filepath, VkShaderModule &shaderModule);
+	uint32_t find_memory_type(uint32_t typeFilter, VkMemoryPropertyFlags properties);
+	bool recreate_swapchain();
+	void cleanup_swapchain();
 	void transition_image_layout(
 		VkCommandBuffer commandBuffer, uint32_t imageIndex,
 		VkImageLayout oldLayout, VkImageLayout newLayout,
 		VkAccessFlags2 srcAccessMask, VkAccessFlags2 dstAccessMask,
 		VkPipelineStageFlags2 srcStageMask, VkPipelineStageFlags2 dstStageMask
 	);
-	bool sync_objects_init();
-	bool draw_frame();
-	bool recreate_swapchain();
-	void cleanup_swapchain();
-
-	void main_loop();
-	void clean_up();
-
-	uint32_t find_memory_type(uint32_t typeFilter, VkMemoryPropertyFlags properties);
 	bool create_buffer(VkBuffer &buffer, VkDeviceMemory &bufferMemory, VkDeviceSize size, VkBufferUsageFlags usage, VkMemoryPropertyFlags properties);
 	bool copy_buffer(VkBuffer &srcBuffer, VkBuffer &dstBuffer, VkDeviceSize size);
+	void update_uniform_buffer(uint32_t currentImage);
 };
