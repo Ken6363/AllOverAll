@@ -1,14 +1,27 @@
 #include "Application.h"
 
+#define STB_IMAGE_IMPLEMENTATION
+#include <stb_image.h>
+
 const std::vector<Vertex> vertices = {
-    {{-0.5f, -0.5f, 0.0f}, {1.0f, 0.0f, 0.0f}},
-    {{0.5f, -0.5f, 0.0f}, {0.0f, 1.0f, 0.0f}},
-    {{0.5f, 0.5f, 0.0f}, {0.0f, 0.0f, 1.0f}},
-    {{-0.5f, 0.5f, 0.0f}, {1.0f, 1.0f, 1.0f}}
+    {{-0.5f, -0.5f, -0.5f}, {1.0f, 0.0f, 0.0f}},
+    {{0.5f, -0.5f, -0.5f}, {0.0f, 1.0f, 0.0f}},
+    {{0.5f, 0.5f, -0.5f}, {0.0f, 0.0f, 1.0f}},
+    {{-0.5f, 0.5f, -0.5f}, {1.0f, 1.0f, 1.0f}},
+
+	{{-0.5f, -0.5f, 0.5f}, {0.0f, 0.0f, 1.0f}},
+    {{0.5f, -0.5f, 0.5f}, {1.0f, 1.0f, 1.0f}},
+    {{0.5f, 0.5f, 0.5f}, {1.0f, 0.0f, 0.0f}},
+    {{-0.5f, 0.5f, 0.5f}, {0.0f, 1.0f, 0.0f}},
 };
 
 const std::vector<uint32_t> indices = {
-	0, 1, 2, 2, 3, 0
+	0, 2, 1,  0, 3, 2,
+	4, 5, 6,  4, 6, 7,
+	0, 4, 7,  0, 7, 3,
+	1, 2, 6,  1, 6, 5,
+	0, 1, 5,  0, 5, 4,
+	3, 7, 6,  3, 6, 2
 };
 
 bool Application::init() {
@@ -614,119 +627,7 @@ bool Application::command_buffers_init(){
 	std::cout << "Command buffers allocated successfully\n";
 	return true;
 }
-bool Application::command_buffer_record(uint32_t imageIndex) {
-	VkCommandBuffer commandBuffer = commandBuffers[frameIndex];
-	VkCommandBufferBeginInfo beginInfo = {
-		.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO
-	};
-	if (vkBeginCommandBuffer(commandBuffer, &beginInfo) != VK_SUCCESS) {
-		std::cerr << "Failed to begin command buffer recording\n";
-		return false;
-	}
 
-	// image layout transition to vk::ImageLayout::eColorAttachmentOptimal
-	transition_image_layout(commandBuffer, imageIndex,
-		VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-		0, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
-		VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT
-	);
-	
-	// rendering info setup
-
-	// rendering attachment info
-	VkClearValue clearColor = {.color = {0.0f, 0.0f, 0.0f, 1.0f}};
-	VkRenderingAttachmentInfo attachmentInfo = {
-		.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
-		.imageView = swapchainImageViews[imageIndex],
-		.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-		.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR,
-		.clearValue = clearColor
-	};
-	// rendering info
-	VkRenderingInfo renderingInfo = {
-		.sType = VK_STRUCTURE_TYPE_RENDERING_INFO,
-		.renderArea = {.offset = {0, 0}, .extent = swapchainExtent},
-		.layerCount = 1,
-		.colorAttachmentCount = 1,
-		.pColorAttachments = &attachmentInfo
-	};
-
-	// BEGIN RENDERING
-	vkCmdBeginRendering(commandBuffer, &renderingInfo);
-
-	// bind pipeline
-	vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, graphicsPipeline);
-
-	// bind descriptor sets
-	vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout, 0, 1, &descriptorSets[frameIndex], 0, nullptr);
-
-	// bind buffer
-	VkDeviceSize offsets[] = {0};
-	vkCmdBindVertexBuffers(commandBuffer, 0, 1, &vertexBuffer, offsets);
-	vkCmdBindIndexBuffer(commandBuffer, indexBuffer, 0, VK_INDEX_TYPE_UINT32);
-
-	// set viewport
-	VkViewport viewport = {
-		.x = 0.0f, .y = static_cast<float>(swapchainExtent.height),
-		.width = static_cast<float>(swapchainExtent.width),
-		.height = -static_cast<float>(swapchainExtent.height),
-		.minDepth = 0.0f,
-		.maxDepth = 1.0f
-	};
-	vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
-
-	// set scissor
-	VkRect2D scissor{
-		.offset = {0, 0},
-		.extent = swapchainExtent
-	};
-	vkCmdSetScissor(commandBuffer, 0, 1, &scissor);
-	
-	// draw
-	vkCmdDrawIndexed(commandBuffer, static_cast<uint32_t>(indices.size()), 1, 0, 0, 0);
-
-	// END RENDERING
-	vkCmdEndRendering(commandBuffer);
-
-	// image layout transition to presentation layout
-	transition_image_layout(commandBuffer, imageIndex,
-		VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
-		VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, 0,
-		VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_2_BOTTOM_OF_PIPE_BIT
-	);
-
-	if (vkEndCommandBuffer(commandBuffer) != VK_SUCCESS) {
-		std::cerr << "Failed to end command buffer recording\n";
-		return false;
-	}
-	return true;
-}
-void Application::transition_image_layout(
-	VkCommandBuffer commandBuffer, uint32_t imageIndex,
-	VkImageLayout oldLayout, VkImageLayout newLayout,
-	VkAccessFlags2 srcAccessMask, VkAccessFlags2 dstAccessMask,
-	VkPipelineStageFlags2 srcStageMask, VkPipelineStageFlags2 dstStageMask
-) {
-	VkImageMemoryBarrier2 barrier = {
-		.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
-		.srcStageMask = srcStageMask,
-		.srcAccessMask = srcAccessMask,
-		.dstStageMask = dstStageMask,
-		.dstAccessMask = dstAccessMask,
-		.oldLayout = oldLayout,
-		.newLayout = newLayout,
-		.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-		.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-		.image = swapchainImages[imageIndex],
-		.subresourceRange = {.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .baseMipLevel = 0, .levelCount = 1, .baseArrayLayer = 0, .layerCount = 1}
-	};
-	VkDependencyInfo dependencyInfo = {
-		.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
-		.imageMemoryBarrierCount = 1,
-		.pImageMemoryBarriers = &barrier
-	};
-	vkCmdPipelineBarrier2(commandBuffer, &dependencyInfo);
-}
 bool Application::sync_objects_init() {
 	renderFinishedSemaphores.resize(swapchainImageCount);
 	presentCompleteSemaphores.resize(MAX_FRAMES_IN_FLIGHT);
@@ -759,87 +660,6 @@ bool Application::sync_objects_init() {
 	}
 
 	std::cout << "Synchronization objects created successfully\n";
-	return true;
-}
-bool Application::draw_frame() {
-	// wait for fence
-	if (vkWaitForFences(device, 1, &inFlightFences[frameIndex], VK_TRUE, UINT64_MAX) != VK_SUCCESS) {
-		std::cerr << "Failed to wait for in-flight fence\n";
-		return false;
-	}
-
-	// get image
-	uint32_t imageIndex = 0;
-	VkResult result = vkAcquireNextImageKHR(device, swapchain, UINT64_MAX, presentCompleteSemaphores[frameIndex], VK_NULL_HANDLE, &imageIndex);
-	bool suboptimal = (result == VK_SUBOPTIMAL_KHR);
-	if (result == VK_ERROR_OUT_OF_DATE_KHR) {
-		return recreate_swapchain();
-	}
-	if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR) {
-		std::cerr << "Failed to acquire swapchain image: " << result << "\n";
-		return false;
-	}
-
-	if (vkResetFences(device, 1, &inFlightFences[frameIndex]) != VK_SUCCESS) {
-		std::cerr << "Failed to reset in-flight fence\n";
-		return false;
-	}
-
-	// reset command buffer
-	if (vkResetCommandBuffer(commandBuffers[frameIndex], 0) != VK_SUCCESS) {
-		std::cerr << "Failed to reset command buffer\n";
-		return false;
-	}
-
-	// record command buffer
-	if (!command_buffer_record(imageIndex)) {
-		std::cerr << "Failed to command buffer recording\n";
-		return false;
-	}
-
-	// update uniform buffer
-	update_uniform_buffer(frameIndex);
-
-	// submit command buffer
-	VkPipelineStageFlags waitStage = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
-	VkSubmitInfo submitInfo = {
-		.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
-		.waitSemaphoreCount = 1,
-		.pWaitSemaphores = &presentCompleteSemaphores[frameIndex],
-		.pWaitDstStageMask = &waitStage,
-		.commandBufferCount = 1,
-		.pCommandBuffers = &commandBuffers[frameIndex],
-		.signalSemaphoreCount = 1,
-		.pSignalSemaphores = &renderFinishedSemaphores[imageIndex]
-	};
-	
-	if (vkQueueSubmit(graphicsQueue, 1, &submitInfo, inFlightFences[frameIndex]) != VK_SUCCESS) {
-		std::cerr << "Failed to submit command buffer\n";
-		return false;
-	}
-
-	// present image
-	VkPresentInfoKHR presentInfo = {
-		.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR,
-		.waitSemaphoreCount = 1,
-		.pWaitSemaphores = &renderFinishedSemaphores[imageIndex],
-		.swapchainCount = 1,
-		.pSwapchains = &swapchain,
-		.pImageIndices = &imageIndex
-	};
-
-	result = vkQueuePresentKHR(presentQueue, &presentInfo);
-	suboptimal = (suboptimal || (result == VK_SUBOPTIMAL_KHR));
-	if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR) {
-		if (!recreate_swapchain()) return false;
-	}else if (result != VK_SUCCESS) {
-		std::cerr << "Failed to present swapchain image: " << result << "\n";
-		return false;
-	}
-	if (suboptimal) {
-		return recreate_swapchain();
-	}
-	frameIndex = (frameIndex + 1) % MAX_FRAMES_IN_FLIGHT;
 	return true;
 }
 
@@ -1009,6 +829,201 @@ void Application::main_loop() {
 	}
 	std::cout << "Goodbye, World!\n";
 }
+bool Application::draw_frame() {
+	// wait for fence
+	if (vkWaitForFences(device, 1, &inFlightFences[frameIndex], VK_TRUE, UINT64_MAX) != VK_SUCCESS) {
+		std::cerr << "Failed to wait for in-flight fence\n";
+		return false;
+	}
+
+	// get image
+	uint32_t imageIndex = 0;
+	VkResult result = vkAcquireNextImageKHR(device, swapchain, UINT64_MAX, presentCompleteSemaphores[frameIndex], VK_NULL_HANDLE, &imageIndex);
+	bool suboptimal = (result == VK_SUBOPTIMAL_KHR);
+	if (result == VK_ERROR_OUT_OF_DATE_KHR) {
+		return recreate_swapchain();
+	}
+	if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR) {
+		std::cerr << "Failed to acquire swapchain image: " << result << "\n";
+		return false;
+	}
+
+	if (vkResetFences(device, 1, &inFlightFences[frameIndex]) != VK_SUCCESS) {
+		std::cerr << "Failed to reset in-flight fence\n";
+		return false;
+	}
+
+	// reset command buffer
+	if (vkResetCommandBuffer(commandBuffers[frameIndex], 0) != VK_SUCCESS) {
+		std::cerr << "Failed to reset command buffer\n";
+		return false;
+	}
+
+	// record command buffer
+	if (!command_buffer_record(imageIndex)) {
+		std::cerr << "Failed to command buffer recording\n";
+		return false;
+	}
+
+	// update uniform buffer
+	update_uniform_buffer(frameIndex);
+
+	// submit command buffer
+	VkPipelineStageFlags waitStage = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+	VkSubmitInfo submitInfo = {
+		.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
+		.waitSemaphoreCount = 1,
+		.pWaitSemaphores = &presentCompleteSemaphores[frameIndex],
+		.pWaitDstStageMask = &waitStage,
+		.commandBufferCount = 1,
+		.pCommandBuffers = &commandBuffers[frameIndex],
+		.signalSemaphoreCount = 1,
+		.pSignalSemaphores = &renderFinishedSemaphores[imageIndex]
+	};
+	
+	if (vkQueueSubmit(graphicsQueue, 1, &submitInfo, inFlightFences[frameIndex]) != VK_SUCCESS) {
+		std::cerr << "Failed to submit command buffer\n";
+		return false;
+	}
+
+	// present image
+	VkPresentInfoKHR presentInfo = {
+		.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR,
+		.waitSemaphoreCount = 1,
+		.pWaitSemaphores = &renderFinishedSemaphores[imageIndex],
+		.swapchainCount = 1,
+		.pSwapchains = &swapchain,
+		.pImageIndices = &imageIndex
+	};
+
+	result = vkQueuePresentKHR(presentQueue, &presentInfo);
+	suboptimal = (suboptimal || (result == VK_SUBOPTIMAL_KHR));
+	if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR) {
+		if (!recreate_swapchain()) return false;
+	}else if (result != VK_SUCCESS) {
+		std::cerr << "Failed to present swapchain image: " << result << "\n";
+		return false;
+	}
+	if (suboptimal) {
+		return recreate_swapchain();
+	}
+	frameIndex = (frameIndex + 1) % MAX_FRAMES_IN_FLIGHT;
+	return true;
+}
+bool Application::command_buffer_record(uint32_t imageIndex) {
+	VkCommandBuffer commandBuffer = commandBuffers[frameIndex];
+	VkCommandBufferBeginInfo beginInfo = {
+		.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO
+	};
+	if (vkBeginCommandBuffer(commandBuffer, &beginInfo) != VK_SUCCESS) {
+		std::cerr << "Failed to begin command buffer recording\n";
+		return false;
+	}
+
+	// image layout transition to vk::ImageLayout::eColorAttachmentOptimal
+	transition_image_layout(commandBuffer, imageIndex,
+		VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+		0, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
+		VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT
+	);
+	
+	// rendering info setup
+
+	// rendering attachment info
+	VkClearValue clearColor = {.color = {0.0f, 0.0f, 0.0f, 1.0f}};
+	VkRenderingAttachmentInfo attachmentInfo = {
+		.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
+		.imageView = swapchainImageViews[imageIndex],
+		.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+		.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR,
+		.clearValue = clearColor
+	};
+	// rendering info
+	VkRenderingInfo renderingInfo = {
+		.sType = VK_STRUCTURE_TYPE_RENDERING_INFO,
+		.renderArea = {.offset = {0, 0}, .extent = swapchainExtent},
+		.layerCount = 1,
+		.colorAttachmentCount = 1,
+		.pColorAttachments = &attachmentInfo
+	};
+
+	// BEGIN RENDERING
+	vkCmdBeginRendering(commandBuffer, &renderingInfo);
+
+	// bind pipeline
+	vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, graphicsPipeline);
+
+	// bind descriptor sets
+	vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout, 0, 1, &descriptorSets[frameIndex], 0, nullptr);
+
+	// bind buffer
+	VkDeviceSize offsets[] = {0};
+	vkCmdBindVertexBuffers(commandBuffer, 0, 1, &vertexBuffer, offsets);
+	vkCmdBindIndexBuffer(commandBuffer, indexBuffer, 0, VK_INDEX_TYPE_UINT32);
+
+	// set viewport
+	VkViewport viewport = {
+		.x = 0.0f, .y = static_cast<float>(swapchainExtent.height),
+		.width = static_cast<float>(swapchainExtent.width),
+		.height = -static_cast<float>(swapchainExtent.height),
+		.minDepth = 0.0f,
+		.maxDepth = 1.0f
+	};
+	vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
+
+	// set scissor
+	VkRect2D scissor{
+		.offset = {0, 0},
+		.extent = swapchainExtent
+	};
+	vkCmdSetScissor(commandBuffer, 0, 1, &scissor);
+	
+	// draw
+	vkCmdDrawIndexed(commandBuffer, static_cast<uint32_t>(indices.size()), 1, 0, 0, 0);
+
+	// END RENDERING
+	vkCmdEndRendering(commandBuffer);
+
+	// image layout transition to presentation layout
+	transition_image_layout(commandBuffer, imageIndex,
+		VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
+		VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, 0,
+		VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_2_BOTTOM_OF_PIPE_BIT
+	);
+
+	if (vkEndCommandBuffer(commandBuffer) != VK_SUCCESS) {
+		std::cerr << "Failed to end command buffer recording\n";
+		return false;
+	}
+	return true;
+}
+void Application::transition_image_layout(
+	VkCommandBuffer commandBuffer, uint32_t imageIndex,
+	VkImageLayout oldLayout, VkImageLayout newLayout,
+	VkAccessFlags2 srcAccessMask, VkAccessFlags2 dstAccessMask,
+	VkPipelineStageFlags2 srcStageMask, VkPipelineStageFlags2 dstStageMask
+) {
+	VkImageMemoryBarrier2 barrier = {
+		.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
+		.srcStageMask = srcStageMask,
+		.srcAccessMask = srcAccessMask,
+		.dstStageMask = dstStageMask,
+		.dstAccessMask = dstAccessMask,
+		.oldLayout = oldLayout,
+		.newLayout = newLayout,
+		.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+		.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+		.image = swapchainImages[imageIndex],
+		.subresourceRange = {.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .baseMipLevel = 0, .levelCount = 1, .baseArrayLayer = 0, .layerCount = 1}
+	};
+	VkDependencyInfo dependencyInfo = {
+		.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
+		.imageMemoryBarrierCount = 1,
+		.pImageMemoryBarriers = &barrier
+	};
+	vkCmdPipelineBarrier2(commandBuffer, &dependencyInfo);
+}
+
 void Application::clean_up() {
 	if (device != VK_NULL_HANDLE) vkDeviceWaitIdle(device);
 
