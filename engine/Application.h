@@ -14,7 +14,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 
 struct Vertex {
-	glm::vec2 pos;
+	glm::vec3 pos;
 	glm::vec3 color;
 	static VkVertexInputBindingDescription get_binding_description() {
 		return {.binding = 0, .stride = sizeof(Vertex), .inputRate = VK_VERTEX_INPUT_RATE_VERTEX};
