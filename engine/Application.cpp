@@ -59,6 +59,8 @@ bool Application::vulkan_init() {
 	if (!vertex_buffer_init()) return false;
 	if (!index_buffer_init()) return false;
 	if (!uniform_buffers_init()) return false;
+	if (!descriptor_pool_init()) return false;
+	if (!descriptor_sets_init()) return false;
 	if (!command_buffers_init()) return false;
 	if (!sync_objects_init()) return false;
 	return true;
@@ -510,7 +512,7 @@ bool Application::graphics_pipeline_init() {
 		.rasterizerDiscardEnable = VK_FALSE,
 		.polygonMode = VK_POLYGON_MODE_FILL,
 		.cullMode = VK_CULL_MODE_BACK_BIT,
-		.frontFace = VK_FRONT_FACE_CLOCKWISE,
+		.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE,
 		.depthBiasEnable = VK_FALSE,
 		.lineWidth = 1.0f
 	};
@@ -654,6 +656,9 @@ bool Application::command_buffer_record(uint32_t imageIndex) {
 
 	// bind pipeline
 	vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, graphicsPipeline);
+
+	// bind descriptor sets
+	vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout, 0, 1, &descriptorSets[frameIndex], 0, nullptr);
 
 	// bind buffer
 	VkDeviceSize offsets[] = {0};
@@ -845,7 +850,7 @@ bool Application::vertex_buffer_init() {
 	VkBuffer stagingBuffer = VK_NULL_HANDLE;
 	VkDeviceMemory stagingBufferMemory = VK_NULL_HANDLE;
 	if (!create_buffer(stagingBuffer, stagingBufferMemory, bufferSize, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)) {
-		std::cerr << "Failed to create staging buffer";
+		std::cerr << "Failed to create staging buffer\n";
 		return false;
 	}
 	// write data into staging buffer memory
@@ -886,7 +891,7 @@ bool Application::index_buffer_init() {
 	VkBuffer stagingBuffer = VK_NULL_HANDLE;
 	VkDeviceMemory stagingBufferMemory = VK_NULL_HANDLE;
 	if (!create_buffer(stagingBuffer, stagingBufferMemory, bufferSize, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)) {
-		std::cerr << "Failed to create staging buffer";
+		std::cerr << "Failed to create staging buffer\n";
 		return false;
 	}
 
@@ -927,7 +932,7 @@ bool Application::uniform_buffers_init() {
 	for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
 		VkDeviceSize bufferSize = sizeof(UniformBufferObject);
 		if (!create_buffer(uniformBuffers[i], uniformBuffersMemory[i], bufferSize, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)) {
-			std::cerr << "Failed to create uniform buffers";
+			std::cerr << "Failed to create uniform buffers\n";
 			return false;
 		}
 		if (vkMapMemory(device, uniformBuffersMemory[i], 0, bufferSize, 0, &uniformBuffersMapped[i]) != VK_SUCCESS) {
@@ -935,7 +940,60 @@ bool Application::uniform_buffers_init() {
 			return false;
 		}
 	}
-	std::cout << "Uniform buffers created successfully";
+	std::cout << "Uniform buffers created successfully\n";
+	return true;
+}
+bool Application::descriptor_pool_init() {
+	VkDescriptorPoolSize poolSize = {
+		.type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
+		.descriptorCount = MAX_FRAMES_IN_FLIGHT
+	};
+	VkDescriptorPoolCreateInfo poolInfo = {
+		.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
+		.flags = VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT,
+		.maxSets = MAX_FRAMES_IN_FLIGHT,
+		.poolSizeCount = 1,
+		.pPoolSizes = &poolSize
+	};
+	if (vkCreateDescriptorPool(device, &poolInfo, nullptr, &descriptorPool) != VK_SUCCESS) {
+		std::cerr << "Failed to create descriptor pool";
+		return false;
+	}
+	std::cout << "Descriptor pool created successfully\n";
+	return true;
+}
+bool Application::descriptor_sets_init() {
+	std::vector<VkDescriptorSetLayout> layouts(MAX_FRAMES_IN_FLIGHT, descriptorSetLayout);
+	VkDescriptorSetAllocateInfo allocInfo = {
+		.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
+		.descriptorPool = descriptorPool,
+		.descriptorSetCount = MAX_FRAMES_IN_FLIGHT,
+		.pSetLayouts = layouts.data()
+	};
+	descriptorSets.resize(MAX_FRAMES_IN_FLIGHT);
+	if (vkAllocateDescriptorSets(device, &allocInfo, descriptorSets.data()) != VK_SUCCESS) {
+		std::cerr << "Failed to allocate descriptor sets\n";
+		return false;
+	}
+	for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
+		VkDescriptorBufferInfo bufferInfo = {
+			.buffer = uniformBuffers[i],
+			.offset = 0,
+			.range = sizeof(UniformBufferObject)
+		};
+		VkWriteDescriptorSet descriptorWrite = {
+			.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+			.dstSet = descriptorSets[i],
+			.dstBinding = 0,
+			.dstArrayElement = 0,
+			.descriptorCount = 1,
+			.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
+			.pBufferInfo = &bufferInfo
+		};
+		vkUpdateDescriptorSets(device, 1, &descriptorWrite, 0, nullptr);
+	}
+	
+	std::cout << "Descriptor sets created successfully\n";
 	return true;
 }
 
@@ -962,6 +1020,7 @@ void Application::clean_up() {
 	for (VkFence inFlightFence : inFlightFences) if (inFlightFence != VK_NULL_HANDLE) vkDestroyFence(device, inFlightFence, nullptr);
 	for (VkSemaphore renderFinishedSemaphore : renderFinishedSemaphores) if (renderFinishedSemaphore != VK_NULL_HANDLE) vkDestroySemaphore(device, renderFinishedSemaphore, nullptr);
 	for (VkSemaphore presentCompleteSemaphore : presentCompleteSemaphores) if (presentCompleteSemaphore != VK_NULL_HANDLE) vkDestroySemaphore(device, presentCompleteSemaphore, nullptr);
+	if (descriptorPool != VK_NULL_HANDLE) vkDestroyDescriptorPool(device, descriptorPool, nullptr);
 	if (vertexBuffer != VK_NULL_HANDLE) vkDestroyBuffer(device, vertexBuffer, nullptr);
 	if (vertexBufferMemory != VK_NULL_HANDLE) vkFreeMemory(device, vertexBufferMemory, nullptr);
 	if (indexBuffer != VK_NULL_HANDLE) vkDestroyBuffer(device, indexBuffer, nullptr);

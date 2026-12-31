@@ -77,13 +77,6 @@ private:
 	VkPipelineLayout pipelineLayout = VK_NULL_HANDLE;
 	VkPipeline graphicsPipeline = VK_NULL_HANDLE;
 
-	VkCommandPool commandPool = VK_NULL_HANDLE;
-	std::vector<VkCommandBuffer> commandBuffers;
-
-	std::vector<VkSemaphore> presentCompleteSemaphores;
-	std::vector<VkSemaphore> renderFinishedSemaphores;
-	std::vector<VkFence> inFlightFences;
-
 	uint32_t frameIndex = 0;
 
 	VkBuffer vertexBuffer = VK_NULL_HANDLE;
@@ -95,6 +88,16 @@ private:
 	std::vector<VkBuffer> uniformBuffers;
 	std::vector<VkDeviceMemory> uniformBuffersMemory;
 	std::vector<void *> uniformBuffersMapped;
+
+	VkDescriptorPool descriptorPool = VK_NULL_HANDLE;
+	std::vector<VkDescriptorSet> descriptorSets;
+
+	std::vector<VkCommandBuffer> commandBuffers;
+	VkCommandPool commandPool = VK_NULL_HANDLE;
+
+	std::vector<VkSemaphore> presentCompleteSemaphores;
+	std::vector<VkSemaphore> renderFinishedSemaphores;
+	std::vector<VkFence> inFlightFences;
 
 	// Vulkan initialization
 	bool vulkan_init();
@@ -116,14 +119,18 @@ private:
 	bool vertex_buffer_init();
 	bool index_buffer_init();
 	bool uniform_buffers_init();
+	bool descriptor_pool_init();
+	bool descriptor_sets_init();
 	bool command_buffers_init();
 	bool sync_objects_init();
 
+	// main loop
 	void main_loop();
 
 	bool draw_frame();
 	bool command_buffer_record(uint32_t imageIndex);
 
+	// clean up
 	void clean_up();
 
 	// abstracted funtions
