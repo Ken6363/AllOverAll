@@ -6,9 +6,14 @@
 #include "Application.h"
 
 const std::vector<Vertex> vertices = {
-    {{0.0f, -0.5f}, {1.0f, 0.0f, 0.0f}},
-    {{0.5f, 0.5f}, {0.0f, 1.0f, 0.0f}},
-    {{-0.5f, 0.5f}, {0.0f, 0.0f, 1.0f}}
+    {{-0.5f, -0.5f}, {1.0f, 0.0f, 0.0f}},
+    {{0.5f, -0.5f}, {0.0f, 1.0f, 0.0f}},
+    {{0.5f, 0.5f}, {0.0f, 0.0f, 1.0f}},
+    {{-0.5f, 0.5f}, {1.0f, 1.0f, 1.0f}}
+};
+
+const std::vector<uint32_t> indices = {
+	0, 1, 2, 2, 3, 0
 };
 
 bool Application::init() {
@@ -56,6 +61,7 @@ bool Application::vulkan_init() {
 	if (!graphics_pipeline_init()) return false;
 	if (!command_pool_init()) return false;
 	if (!vertex_buffer_init()) return false;
+	if (!index_buffer_init()) return false;
 	if (!command_buffers_init()) return false;
 	if (!sync_objects_init()) return false;
 	return true;
@@ -661,9 +667,10 @@ bool Application::command_buffer_record(uint32_t imageIndex) {
 	// bind pipeline
 	vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, graphicsPipeline);
 
-	// bind vertex buffer
+	// bind buffer
 	VkDeviceSize offsets[] = {0};
 	vkCmdBindVertexBuffers(commandBuffer, 0, 1, &vertexBuffer, offsets);
+	vkCmdBindIndexBuffer(commandBuffer, indexBuffer, 0, VK_INDEX_TYPE_UINT32);
 
 	// set viewport
 	VkViewport viewport = {
@@ -683,7 +690,7 @@ bool Application::command_buffer_record(uint32_t imageIndex) {
 	vkCmdSetScissor(commandBuffer, 0, 1, &scissor);
 	
 	// draw
-	vkCmdDraw(commandBuffer, static_cast<uint32_t>(vertices.size()), 1, 0, 0);
+	vkCmdDrawIndexed(commandBuffer, static_cast<uint32_t>(indices.size()), 1, 0, 0, 0);
 
 	// END RENDERING
 	vkCmdEndRendering(commandBuffer);
@@ -900,6 +907,8 @@ bool Application::vertex_buffer_init() {
 	void* dataStaging = nullptr;
 	if (vkMapMemory(device, stagingBufferMemory, 0, bufferSize, 0, &dataStaging) != VK_SUCCESS) {
 		std::cerr << "Failed to map staging buffer memory\n";
+		vkDestroyBuffer(device, stagingBuffer, nullptr);
+		vkFreeMemory(device, stagingBufferMemory, nullptr);
 		return false;
 	}
 	std::memcpy(dataStaging, vertices.data(), static_cast<size_t>(bufferSize));
@@ -908,12 +917,62 @@ bool Application::vertex_buffer_init() {
 	// vertex buffer
 	if (!create_buffer(vertexBuffer, vertexBufferMemory, bufferSize, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)) {
 		std::cerr << "Failed to create vertex buffer\n";
+		vkDestroyBuffer(device, stagingBuffer, nullptr);
+		vkFreeMemory(device, stagingBufferMemory, nullptr);
 		return false;
 	}
 
-	copy_buffer(stagingBuffer, vertexBuffer, bufferSize);
+	if (!copy_buffer(stagingBuffer, vertexBuffer, bufferSize)) {
+		std::cerr << "Failed to copy vertex buffer\n";
+		vkDestroyBuffer(device, stagingBuffer, nullptr);
+		vkFreeMemory(device, stagingBufferMemory, nullptr);
+		return false;
+	}
+	vkDestroyBuffer(device, stagingBuffer, nullptr);
+	vkFreeMemory(device, stagingBufferMemory, nullptr);
 
 	std::cout << "Vertex buffer created successfully\n";
+	return true;
+}
+bool Application::index_buffer_init() {
+	VkDeviceSize bufferSize = sizeof(indices[0]) * indices.size();
+
+	// temporary staging buffer
+	VkBuffer stagingBuffer = VK_NULL_HANDLE;
+	VkDeviceMemory stagingBufferMemory = VK_NULL_HANDLE;
+	if (!create_buffer(stagingBuffer, stagingBufferMemory, bufferSize, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)) {
+		std::cerr << "Failed to create staging buffer";
+		return false;
+	}
+
+	// write data into staging buffer memory
+	void* dataStaging = nullptr;
+	if (vkMapMemory(device, stagingBufferMemory, 0, bufferSize, 0, &dataStaging) != VK_SUCCESS) {
+		std::cerr << "Failed to map staging buffer memory\n";
+		vkDestroyBuffer(device, stagingBuffer, nullptr);
+		vkFreeMemory(device, stagingBufferMemory, nullptr);
+		return false;
+	}
+	std::memcpy(dataStaging, indices.data(), static_cast<size_t>(bufferSize));
+	vkUnmapMemory(device, stagingBufferMemory);
+
+	// index buffer
+	if (!create_buffer(indexBuffer, indexBufferMemory, bufferSize, VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)) {
+		std::cerr << "Failed to create index buffer\n";
+		vkDestroyBuffer(device, stagingBuffer, nullptr);
+		vkFreeMemory(device, stagingBufferMemory, nullptr);
+		return false;
+	}
+	if (!copy_buffer(stagingBuffer, indexBuffer, bufferSize)) {
+		std::cerr << "Failed to copy index buffer\n";
+		vkDestroyBuffer(device, stagingBuffer, nullptr);
+		vkFreeMemory(device, stagingBufferMemory, nullptr);
+		return false;
+	}
+	vkDestroyBuffer(device, stagingBuffer, nullptr);
+	vkFreeMemory(device, stagingBufferMemory, nullptr);
+
+	std::cout << "Index buffer created successfully\n";
 	return true;
 }
 
@@ -939,6 +998,10 @@ void Application::clean_up() {
 	for (VkFence inFlightFence : inFlightFences) if (inFlightFence != VK_NULL_HANDLE) vkDestroyFence(device, inFlightFence, nullptr);
 	for (VkSemaphore renderFinishedSemaphore : renderFinishedSemaphores) if (renderFinishedSemaphore != VK_NULL_HANDLE) vkDestroySemaphore(device, renderFinishedSemaphore, nullptr);
 	for (VkSemaphore presentCompleteSemaphore : presentCompleteSemaphores) if (presentCompleteSemaphore != VK_NULL_HANDLE) vkDestroySemaphore(device, presentCompleteSemaphore, nullptr);
+	if (vertexBuffer != VK_NULL_HANDLE) vkDestroyBuffer(device, vertexBuffer, nullptr);
+	if (vertexBufferMemory != VK_NULL_HANDLE) vkFreeMemory(device, vertexBufferMemory, nullptr);
+	if (indexBuffer != VK_NULL_HANDLE) vkDestroyBuffer(device, indexBuffer, nullptr);
+	if (indexBufferMemory != VK_NULL_HANDLE) vkFreeMemory(device, indexBufferMemory, nullptr);
 	if (device != VK_NULL_HANDLE) vkDestroyDevice(device, nullptr);
 	if (surface != VK_NULL_HANDLE) vkDestroySurfaceKHR(instance, surface, nullptr);
 	if (instance != VK_NULL_HANDLE) vkDestroyInstance(instance, nullptr);
@@ -1023,6 +1086,7 @@ bool Application::copy_buffer(VkBuffer &srcBuffer, VkBuffer &dstBuffer, VkDevice
 	};
 	if (vkBeginCommandBuffer(commandCopyBuffer, &beginInfo) != VK_SUCCESS) {
 		std::cerr << "Failed to begin command copy buffer recording\n";
+		vkFreeCommandBuffers(device, commandPool, 1, &commandCopyBuffer);
 		return false;
 	}
 	// copy buffer
@@ -1030,7 +1094,11 @@ bool Application::copy_buffer(VkBuffer &srcBuffer, VkBuffer &dstBuffer, VkDevice
 	vkCmdCopyBuffer(commandCopyBuffer, srcBuffer, dstBuffer, 1, &copyRegion);
 
 	// end command buffer
-	vkEndCommandBuffer(commandCopyBuffer);
+	if (vkEndCommandBuffer(commandCopyBuffer) != VK_SUCCESS) {
+		std::cerr << "Failed to end command copy buffer recording\n";
+		vkFreeCommandBuffers(device, commandPool, 1, &commandCopyBuffer);
+		return false;
+	}
 
 	// submit command buffer
 	VkSubmitInfo submitInfo = {
@@ -1040,9 +1108,15 @@ bool Application::copy_buffer(VkBuffer &srcBuffer, VkBuffer &dstBuffer, VkDevice
 	};
 	if (vkQueueSubmit(graphicsQueue, 1, &submitInfo, VK_NULL_HANDLE) != VK_SUCCESS) {
 		std::cerr << "Failed to submit buffer copy command\n";
+		vkFreeCommandBuffers(device, commandPool, 1, &commandCopyBuffer);
 		return false;
 	}
-	vkQueueWaitIdle(graphicsQueue);
+	if (vkQueueWaitIdle(graphicsQueue) != VK_SUCCESS) {
+		std::cerr << "Failed to wait for graphics queue\n";
+		vkFreeCommandBuffers(device, commandPool, 1, &commandCopyBuffer);
+		return false;
+	}
+
 	vkFreeCommandBuffers(device, commandPool, 1, &commandCopyBuffer);
 	return true;
 }

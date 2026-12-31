@@ -77,6 +77,9 @@ private:
 	VkBuffer vertexBuffer = VK_NULL_HANDLE;
 	VkDeviceMemory vertexBufferMemory = VK_NULL_HANDLE;
 
+	VkBuffer indexBuffer = VK_NULL_HANDLE;
+	VkDeviceMemory indexBufferMemory = VK_NULL_HANDLE;
+
 	// Vulkan initialization
 	bool vulkan_init();
 	
@@ -95,6 +98,7 @@ private:
 	bool graphics_pipeline_init();
 	bool command_pool_init();
 	bool vertex_buffer_init();
+	bool index_buffer_init();
 	bool command_buffers_init();
 	bool command_buffer_record(uint32_t imageIndex);
 	void transition_image_layout(
