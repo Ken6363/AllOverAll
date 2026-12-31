@@ -5,7 +5,6 @@
 #include <vector>
 #include <array>
 
-
 struct Vertex {
 	glm::vec2 pos;
 	glm::vec3 color;
@@ -16,6 +15,12 @@ struct Vertex {
 		return {{{.location = 0, .binding = 0, .format = VK_FORMAT_R32G32_SFLOAT, .offset = offsetof(Vertex, pos)},
 			{.location = 1, .binding = 0, .format = VK_FORMAT_R32G32B32_SFLOAT, .offset = offsetof(Vertex, color)}}};
 	}
+};
+
+struct UniformBufferObject {
+	glm::mat4 model;
+	glm::mat4 view;
+	glm::mat4 proj;
 };
 
 constexpr uint32_t MAX_FRAMES_IN_FLIGHT = 2;
@@ -62,6 +67,7 @@ private:
 	VkShaderModule shaderModule = VK_NULL_HANDLE;
 	VkPipelineShaderStageCreateInfo shaderStages[2]{};
 
+	VkDescriptorSetLayout descriptorSetLayout = VK_NULL_HANDLE;
 	VkPipelineLayout pipelineLayout = VK_NULL_HANDLE;
 	VkPipeline graphicsPipeline = VK_NULL_HANDLE;
 
@@ -80,6 +86,10 @@ private:
 	VkBuffer indexBuffer = VK_NULL_HANDLE;
 	VkDeviceMemory indexBufferMemory = VK_NULL_HANDLE;
 
+	std::vector<VkBuffer> uniformBuffers;
+	std::vector<VkDeviceMemory> uniformBuffersMemory;
+	std::vector<void *> uniformBuffersMapped;
+
 	// Vulkan initialization
 	bool vulkan_init();
 	
@@ -93,12 +103,14 @@ private:
 	bool swapchain_image_init();
 	bool image_views_init();
 	bool shader_modules_init();
-	bool shader_module_create(const char* filepath, VkShaderModule& shaderModule);
+	bool shader_module_create(const char *filepath, VkShaderModule &shaderModule);
 	bool shader_stages_init();
+	bool descriptor_set_layout_init();
 	bool graphics_pipeline_init();
 	bool command_pool_init();
 	bool vertex_buffer_init();
 	bool index_buffer_init();
+	bool uniform_buffers_init();
 	bool command_buffers_init();
 	bool command_buffer_record(uint32_t imageIndex);
 	void transition_image_layout(

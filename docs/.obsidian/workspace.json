@@ -13,23 +13,6 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "Journal/2026/Dec/Dec 27, 2026.md",
-                "mode": "source",
-                "source": false,
-                "backlinks": null,
-                "propertiesDisplay": null,
-                "inlineTitle": null
-              },
-              "icon": "lucide-file",
-              "title": "Dec 27, 2026"
-            }
-          },
-          {
-            "id": "f944794fb1c9f84c",
-            "type": "leaf",
-            "state": {
-              "type": "markdown",
-              "state": {
                 "file": "Journal/2026/Dec/Dec 28, 2026.md",
                 "mode": "source",
                 "source": false,
@@ -42,7 +25,7 @@
             }
           },
           {
-            "id": "064f8fb5d4f85701",
+            "id": "f944794fb1c9f84c",
             "type": "leaf",
             "state": {
               "type": "markdown",
@@ -56,6 +39,23 @@
               },
               "icon": "lucide-file",
               "title": "Dec 29, 2026"
+            }
+          },
+          {
+            "id": "064f8fb5d4f85701",
+            "type": "leaf",
+            "state": {
+              "type": "markdown",
+              "state": {
+                "file": "Journal/2026/Dec/Dec 30, 2026.md",
+                "mode": "source",
+                "source": false,
+                "backlinks": null,
+                "propertiesDisplay": null,
+                "inlineTitle": null
+              },
+              "icon": "lucide-file",
+              "title": "Dec 30, 2026"
             }
           }
         ],
@@ -230,14 +230,17 @@
   },
   "active": "064f8fb5d4f85701",
   "lastOpenFiles": [
-    "Media/2026/Dec/Dec29/ProgramTerminal.png",
-    "Journal/2026/Dec/Dec 29, 2026.md",
-    "Media/2026/Dec/Dec29/Shader.png",
     "Journal/2026/Dec/Dec 28, 2026.md",
+    "Journal/2026/Dec/Dec 27, 2026.md",
+    "Journal/2026/Dec/Dec 29, 2026.md",
+    "Journal/2026/Dec/Dec 30, 2026.md",
+    "Pasted image 20261230201324.png",
+    "Media/2026/Dec/Dec30",
+    "Media/2026/Dec/Dec29/ProgramTerminal.png",
+    "Media/2026/Dec/Dec29/Shader.png",
     "Media/2026/Dec/Dec29/VariantTriangle.png",
     "Media/2026/Dec/Dec29/RGBtriangle.png",
     "Media/2026/Dec/Dec29",
-    "Journal/2026/Dec/Dec 27, 2026.md",
     "Journal/2026/Dec/Dec 26, 2026.md",
     "Media/2026/Dec/Dec28/ShaderCompileCMake.png",
     "Media/2026/Dec/Dec28/CompiledShader.png",
@@ -255,7 +258,6 @@
     "Media/2026/Dec/Dec25",
     "Media/2026/Dec/Dec26",
     "Media/2026/Dec/Dec27",
-    "Media/2026/Dec/Dec 27",
-    "Media/2026/Dec"
+    "Media/2026/Dec/Dec 27"
   ]
 }

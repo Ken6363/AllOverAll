@@ -58,6 +58,7 @@ bool Application::vulkan_init() {
 	if (!image_views_init()) return false;
 	if (!shader_modules_init()) return false;
 	if (!shader_stages_init()) return false;
+	if (!descriptor_set_layout_init()) return false;
 	if (!graphics_pipeline_init()) return false;
 	if (!command_pool_init()) return false;
 	if (!vertex_buffer_init()) return false;
@@ -433,7 +434,7 @@ bool Application::shader_modules_init() {
 	return true;
 }
 
-bool Application::shader_module_create(const char* filepath, VkShaderModule& shaderModule) {
+bool Application::shader_module_create(const char *filepath, VkShaderModule &shaderModule) {
 	// read shader, get code
 	std::ifstream file(filepath, std::ios::ate | std::ios::binary);
 	std::string shaderName= std::filesystem::path(filepath).filename().string();
@@ -481,6 +482,26 @@ bool Application::shader_stages_init() {
 	std::cout << "Shader stages created successfully\n";
 	return true;
 }
+bool Application::descriptor_set_layout_init() {
+	VkDescriptorSetLayoutBinding uboLayoutBinding = {
+		.binding = 0,
+		.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
+		.descriptorCount = 1,
+		.stageFlags = VK_SHADER_STAGE_VERTEX_BIT,
+		.pImmutableSamplers = nullptr
+	};
+	VkDescriptorSetLayoutCreateInfo layoutInfo = {
+		.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
+		.bindingCount = 1,
+		.pBindings = &uboLayoutBinding
+	};
+	if (vkCreateDescriptorSetLayout(device, &layoutInfo, nullptr, &descriptorSetLayout) != VK_SUCCESS) {
+		std::cerr << "Failed to create descriptor set layout\n";
+		return false;
+	}
+	return true;
+}
+
 bool Application::graphics_pipeline_init() {
 	// dynamic state
 	VkDynamicState dynamicStates[] = {VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR};
@@ -555,7 +576,8 @@ bool Application::graphics_pipeline_init() {
 	// pipeline layout
 	VkPipelineLayoutCreateInfo pipelineLayoutInfo = {
 		.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
-		.setLayoutCount = 0,
+		.setLayoutCount = 1,
+		.pSetLayouts = &descriptorSetLayout,
 		.pushConstantRangeCount = 0
 	};
 	if (vkCreatePipelineLayout(device, &pipelineLayoutInfo, nullptr, &pipelineLayout) != VK_SUCCESS) {
@@ -975,6 +997,21 @@ bool Application::index_buffer_init() {
 	std::cout << "Index buffer created successfully\n";
 	return true;
 }
+bool Application::uniform_buffers_init() {
+	for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
+		VkDeviceSize bufferSize = sizeof(UniformBufferObject);
+		if (!create_buffer(uniformBuffers[i], uniformBuffersMemory[i], bufferSize, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)) {
+			std::cerr << "Failed to create uniform buffers";
+			return false;
+		}
+		if (vkMapMemory(device, uniformBuffersMemory[i], 0, bufferSize, 0, &uniformBuffersMapped[i]) != VK_SUCCESS) {
+			std::cerr << "Failed to map uniform buffers memory\n";
+			return false;
+		}
+	}
+	std::cout << "Uniform buffers created successfully";
+	return true;
+}
 
 void Application::main_loop() {
 	running = true;
@@ -990,6 +1027,7 @@ void Application::main_loop() {
 }
 void Application::clean_up() {
 	if (device != VK_NULL_HANDLE) vkDeviceWaitIdle(device);
+
 	cleanup_swapchain();
 	if (shaderModule != VK_NULL_HANDLE) vkDestroyShaderModule(device, shaderModule, nullptr);
 	if (pipelineLayout != VK_NULL_HANDLE) vkDestroyPipelineLayout(device, pipelineLayout, nullptr);
@@ -1002,6 +1040,11 @@ void Application::clean_up() {
 	if (vertexBufferMemory != VK_NULL_HANDLE) vkFreeMemory(device, vertexBufferMemory, nullptr);
 	if (indexBuffer != VK_NULL_HANDLE) vkDestroyBuffer(device, indexBuffer, nullptr);
 	if (indexBufferMemory != VK_NULL_HANDLE) vkFreeMemory(device, indexBufferMemory, nullptr);
+	for (size_t i = 0; i < uniformBuffers.size(); i++) {
+		if (uniformBuffersMapped[i] != nullptr) vkUnmapMemory(device, uniformBuffersMemory[i]);
+		if (uniformBuffers[i] != VK_NULL_HANDLE) vkDestroyBuffer(device, uniformBuffers[i], nullptr);
+		if (uniformBuffersMemory[i] != VK_NULL_HANDLE) vkFreeMemory(device, uniformBuffersMemory[i], nullptr);
+	}
 	if (device != VK_NULL_HANDLE) vkDestroyDevice(device, nullptr);
 	if (surface != VK_NULL_HANDLE) vkDestroySurfaceKHR(instance, surface, nullptr);
 	if (instance != VK_NULL_HANDLE) vkDestroyInstance(instance, nullptr);
