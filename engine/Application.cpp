@@ -54,7 +54,7 @@ bool Application::window_init() {
 	return true;
 }
 bool Application::vulkan_init() {
-	// if (!()) return false;
+	// if (!) return false;
 	if (!instance_init()) return false;
 	if (!surface_init()) return false;
 	if (!physical_device_init()) return false;
@@ -69,6 +69,7 @@ bool Application::vulkan_init() {
 	if (!descriptor_set_layout_init()) return false;
 	if (!graphics_pipeline_init()) return false;
 	if (!command_pool_init()) return false;
+	if (!texture_image_init()) return false;
 	if (!vertex_buffer_init()) return false;
 	if (!index_buffer_init()) return false;
 	if (!uniform_buffers_init()) return false;
@@ -81,7 +82,7 @@ bool Application::vulkan_init() {
 bool Application::instance_init() {
 	// Info creation
 	uint32_t extensionCount = 0;
-    const char* const* extensionNames = SDL_Vulkan_GetInstanceExtensions(&extensionCount);
+    const char *const *extensionNames = SDL_Vulkan_GetInstanceExtensions(&extensionCount);
 	
 	VkApplicationInfo appInfo = {
 		.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO,
@@ -164,7 +165,7 @@ bool Application::queue_families_init() {
 
 	// builds array of queue familes
 	vkGetPhysicalDeviceQueueFamilyProperties(physicalDevice, &queueFamilyCount, nullptr);
-	VkQueueFamilyProperties* queueFamilies = new VkQueueFamilyProperties[queueFamilyCount];
+	VkQueueFamilyProperties *queueFamilies = new VkQueueFamilyProperties[queueFamilyCount];
 	vkGetPhysicalDeviceQueueFamilyProperties(physicalDevice, &queueFamilyCount, queueFamilies);
 	
 	// find graphics and presentation queue family
@@ -611,58 +612,39 @@ bool Application::command_pool_init() {
 	std::cout << "Command pool created successfully\n";
 	return true;
 }
-bool Application::command_buffers_init(){
-	// command buffer
-	commandBuffers.resize(MAX_FRAMES_IN_FLIGHT);
-	VkCommandBufferAllocateInfo allocInfo = {
-		.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
-		.commandPool = commandPool,
-		.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY,
-		.commandBufferCount = MAX_FRAMES_IN_FLIGHT
-	};
-	if (vkAllocateCommandBuffers(device, &allocInfo, commandBuffers.data()) != VK_SUCCESS) {
-		std::cerr << "Failed to allocate command buffers\n";
+bool Application::texture_image_init() {
+	// load texture image
+	int texWidth, texHeight, texChannels;
+	stbi_uc *pixels = stbi_load("assets/textures/Placeholder.jpg", &texWidth, &texHeight, &texChannels, STBI_rgb_alpha);
+	VkDeviceSize imageSize = texWidth * texHeight * 4;
+	if (!pixels) {
+		std::cerr << "Failed to load texture image\n";
 		return false;
 	}
-	std::cout << "Command buffers allocated successfully\n";
-	return true;
-}
-
-bool Application::sync_objects_init() {
-	renderFinishedSemaphores.resize(swapchainImageCount);
-	presentCompleteSemaphores.resize(MAX_FRAMES_IN_FLIGHT);
-	inFlightFences.resize(MAX_FRAMES_IN_FLIGHT);
-
-	// info setup
-	VkSemaphoreCreateInfo semaphoreInfo = {.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
-	VkFenceCreateInfo fenceInfo = {
-			.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO,
-			.flags = VK_FENCE_CREATE_SIGNALED_BIT
-		};
-
-	// create per swapchain image
-	for (uint32_t i = 0; i < swapchainImageCount; i++) {
-		if (vkCreateSemaphore(device, &semaphoreInfo, nullptr, &renderFinishedSemaphores[i]) != VK_SUCCESS) {
-			std::cerr << "Failed to create render finished smaphore\n";
-			return false;
-		}
-	}
-	// create per frames in flight
-	for (uint32_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
-		if (vkCreateSemaphore(device, &semaphoreInfo, nullptr, &presentCompleteSemaphores[i]) != VK_SUCCESS) {
-			std::cerr << "Failed to create present complete semaphore\n";
-			return false;
-		}
-		if (vkCreateFence(device, &fenceInfo, nullptr, &inFlightFences[i]) != VK_SUCCESS) {
-			std::cerr << "Failed to create in-flight fence\n";
-			return false;
-		}
+	// staging buffer
+	VkBuffer stagingBuffer = VK_NULL_HANDLE;
+	VkDeviceMemory stagingBufferMemory = VK_NULL_HANDLE;
+	if (!create_buffer(stagingBuffer, stagingBufferMemory, imageSize, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)) {
+		std::cerr << "Failed to create staging buffer\n";
+		stbi_image_free(pixels);
+		return false;
 	}
 
-	std::cout << "Synchronization objects created successfully\n";
+	void* stagingData = nullptr;
+	if (vkMapMemory(device, stagingBufferMemory, 0, imageSize, 0, &stagingData) != VK_SUCCESS) {
+		std::cerr << "Failed to map staging buffer memory\n";
+		vkDestroyBuffer(device, stagingBuffer, nullptr);
+		vkFreeMemory(device, stagingBufferMemory, nullptr);
+		stbi_image_free(pixels);
+		return false;
+	}
+	memcpy(stagingData, pixels, imageSize);
+	vkUnmapMemory(device, stagingBufferMemory);
+	stbi_image_free(pixels);
+
+	std::cout << "Texture image loaded successfully\n";
 	return true;
 }
-
 bool Application::vertex_buffer_init() {
 	VkDeviceSize bufferSize = sizeof(vertices[0]) * vertices.size();
 
@@ -674,14 +656,14 @@ bool Application::vertex_buffer_init() {
 		return false;
 	}
 	// write data into staging buffer memory
-	void* dataStaging = nullptr;
-	if (vkMapMemory(device, stagingBufferMemory, 0, bufferSize, 0, &dataStaging) != VK_SUCCESS) {
+	void* stagingData = nullptr;
+	if (vkMapMemory(device, stagingBufferMemory, 0, bufferSize, 0, &stagingData) != VK_SUCCESS) {
 		std::cerr << "Failed to map staging buffer memory\n";
 		vkDestroyBuffer(device, stagingBuffer, nullptr);
 		vkFreeMemory(device, stagingBufferMemory, nullptr);
 		return false;
 	}
-	std::memcpy(dataStaging, vertices.data(), static_cast<size_t>(bufferSize));
+	memcpy(stagingData, vertices.data(), static_cast<size_t>(bufferSize));
 	vkUnmapMemory(device, stagingBufferMemory);
 
 	// vertex buffer
@@ -716,14 +698,14 @@ bool Application::index_buffer_init() {
 	}
 
 	// write data into staging buffer memory
-	void* dataStaging = nullptr;
-	if (vkMapMemory(device, stagingBufferMemory, 0, bufferSize, 0, &dataStaging) != VK_SUCCESS) {
+	void* stagingData = nullptr;
+	if (vkMapMemory(device, stagingBufferMemory, 0, bufferSize, 0, &stagingData) != VK_SUCCESS) {
 		std::cerr << "Failed to map staging buffer memory\n";
 		vkDestroyBuffer(device, stagingBuffer, nullptr);
 		vkFreeMemory(device, stagingBufferMemory, nullptr);
 		return false;
 	}
-	std::memcpy(dataStaging, indices.data(), static_cast<size_t>(bufferSize));
+	memcpy(stagingData, indices.data(), static_cast<size_t>(bufferSize));
 	vkUnmapMemory(device, stagingBufferMemory);
 
 	// index buffer
@@ -816,6 +798,59 @@ bool Application::descriptor_sets_init() {
 	std::cout << "Descriptor sets created successfully\n";
 	return true;
 }
+bool Application::command_buffers_init(){
+	// command buffer
+	commandBuffers.resize(MAX_FRAMES_IN_FLIGHT);
+	VkCommandBufferAllocateInfo allocInfo = {
+		.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
+		.commandPool = commandPool,
+		.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY,
+		.commandBufferCount = MAX_FRAMES_IN_FLIGHT
+	};
+	if (vkAllocateCommandBuffers(device, &allocInfo, commandBuffers.data()) != VK_SUCCESS) {
+		std::cerr << "Failed to allocate command buffers\n";
+		return false;
+	}
+	std::cout << "Command buffers allocated successfully\n";
+	return true;
+}
+
+bool Application::sync_objects_init() {
+	renderFinishedSemaphores.resize(swapchainImageCount);
+	presentCompleteSemaphores.resize(MAX_FRAMES_IN_FLIGHT);
+	inFlightFences.resize(MAX_FRAMES_IN_FLIGHT);
+
+	// info setup
+	VkSemaphoreCreateInfo semaphoreInfo = {.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
+	VkFenceCreateInfo fenceInfo = {
+			.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO,
+			.flags = VK_FENCE_CREATE_SIGNALED_BIT
+		};
+
+	// create per swapchain image
+	for (uint32_t i = 0; i < swapchainImageCount; i++) {
+		if (vkCreateSemaphore(device, &semaphoreInfo, nullptr, &renderFinishedSemaphores[i]) != VK_SUCCESS) {
+			std::cerr << "Failed to create render finished smaphore\n";
+			return false;
+		}
+	}
+	// create per frames in flight
+	for (uint32_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
+		if (vkCreateSemaphore(device, &semaphoreInfo, nullptr, &presentCompleteSemaphores[i]) != VK_SUCCESS) {
+			std::cerr << "Failed to create present complete semaphore\n";
+			return false;
+		}
+		if (vkCreateFence(device, &fenceInfo, nullptr, &inFlightFences[i]) != VK_SUCCESS) {
+			std::cerr << "Failed to create in-flight fence\n";
+			return false;
+		}
+	}
+
+	std::cout << "Synchronization objects created successfully\n";
+	return true;
+}
+
+
 
 void Application::main_loop() {
 	running = true;
@@ -1250,4 +1285,7 @@ void Application::update_uniform_buffer(uint32_t currentImage) {
 	ubo.view = lookAt(glm::vec3(2.0f, 2.0f, 2.0f), glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 0.0f, 1.0f));
 	ubo.proj = glm::perspective(glm::radians(45.0f), static_cast<float>(swapchainExtent.width) / static_cast<float>(swapchainExtent.height), 0.1f, 10.0f);
 	memcpy(uniformBuffersMapped[currentImage], &ubo, sizeof(ubo));
+}
+bool Application::create_image(VkImage &image, VkDeviceMemory &deviceMemory, uint32_t width, uint32_t height, VkFormat format, VkImageTiling tiling, VkImageUsageFlags usage, VkMemoryPropertyFlags properties) {
+	
 }

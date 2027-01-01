@@ -79,6 +79,11 @@ private:
 
 	uint32_t frameIndex = 0;
 
+	VkCommandPool commandPool = VK_NULL_HANDLE;
+
+	VkImage textureImage = VK_NULL_HANDLE;
+	VkDeviceMemory textureImageMemory = VK_NULL_HANDLE;
+
 	VkBuffer vertexBuffer = VK_NULL_HANDLE;
 	VkDeviceMemory vertexBufferMemory = VK_NULL_HANDLE;
 
@@ -93,7 +98,6 @@ private:
 	std::vector<VkDescriptorSet> descriptorSets;
 
 	std::vector<VkCommandBuffer> commandBuffers;
-	VkCommandPool commandPool = VK_NULL_HANDLE;
 
 	std::vector<VkSemaphore> presentCompleteSemaphores;
 	std::vector<VkSemaphore> renderFinishedSemaphores;
@@ -116,6 +120,7 @@ private:
 	bool descriptor_set_layout_init();
 	bool graphics_pipeline_init();
 	bool command_pool_init();
+	bool texture_image_init();
 	bool vertex_buffer_init();
 	bool index_buffer_init();
 	bool uniform_buffers_init();
@@ -138,13 +143,9 @@ private:
 	uint32_t find_memory_type(uint32_t typeFilter, VkMemoryPropertyFlags properties);
 	bool recreate_swapchain();
 	void cleanup_swapchain();
-	void transition_image_layout(
-		VkCommandBuffer commandBuffer, uint32_t imageIndex,
-		VkImageLayout oldLayout, VkImageLayout newLayout,
-		VkAccessFlags2 srcAccessMask, VkAccessFlags2 dstAccessMask,
-		VkPipelineStageFlags2 srcStageMask, VkPipelineStageFlags2 dstStageMask
-	);
+	void transition_image_layout(VkCommandBuffer commandBuffer, uint32_t imageIndex, VkImageLayout oldLayout, VkImageLayout newLayout, VkAccessFlags2 srcAccessMask, VkAccessFlags2 dstAccessMask, VkPipelineStageFlags2 srcStageMask, VkPipelineStageFlags2 dstStageMask);
 	bool create_buffer(VkBuffer &buffer, VkDeviceMemory &bufferMemory, VkDeviceSize size, VkBufferUsageFlags usage, VkMemoryPropertyFlags properties);
 	bool copy_buffer(VkBuffer &srcBuffer, VkBuffer &dstBuffer, VkDeviceSize size);
 	void update_uniform_buffer(uint32_t currentImage);
+	bool create_image(VkImage &image, VkDeviceMemory &imageMemory, uint32_t width, uint32_t height, VkFormat format, VkImageTiling tiling, VkImageUsageFlags usage, VkMemoryPropertyFlags properties);
 };
