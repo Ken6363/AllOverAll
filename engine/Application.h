@@ -83,6 +83,7 @@ private:
 
 	VkImage textureImage = VK_NULL_HANDLE;
 	VkDeviceMemory textureImageMemory = VK_NULL_HANDLE;
+	VkImageView textureImageView = VK_NULL_HANDLE;
 
 	VkBuffer vertexBuffer = VK_NULL_HANDLE;
 	VkDeviceMemory vertexBufferMemory = VK_NULL_HANDLE;
@@ -121,6 +122,7 @@ private:
 	bool graphics_pipeline_init();
 	bool command_pool_init();
 	bool texture_image_init();
+	bool texture_image_view_init();
 	bool vertex_buffer_init();
 	bool index_buffer_init();
 	bool uniform_buffers_init();
@@ -164,5 +166,6 @@ private:
 	);
 	bool begin_single_command(VkCommandBuffer &commandBuffer);
 	bool end_single_command(VkCommandBuffer &commandBuffer);
-	bool copy_buffer_to_image(VkCommandBuffer &commandBuffer, VkBuffer &buffer, VkImage &image, uint32_t width, uint32_t height);
+	void copy_buffer_to_image(VkCommandBuffer &commandBuffer, VkBuffer &buffer, VkImage &image, uint32_t width, uint32_t height);
+	bool create_image_view(VkImageView &imageView, VkImage &image, VkFormat format);
 };

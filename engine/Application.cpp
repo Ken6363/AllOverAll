@@ -70,6 +70,7 @@ bool Application::vulkan_init() {
 	if (!graphics_pipeline_init()) return false;
 	if (!command_pool_init()) return false;
 	if (!texture_image_init()) return false;
+	if (!texture_image_view_init()) return false;
 	if (!vertex_buffer_init()) return false;
 	if (!index_buffer_init()) return false;
 	if (!uniform_buffers_init()) return false;
@@ -417,15 +418,7 @@ bool Application::image_views_init() {
 	// create swapchain image views
 	swapchainImageViews = new VkImageView[swapchainImageCount]{};
 	for (uint32_t i = 0; i < swapchainImageCount; i++) {
-		VkImageViewCreateInfo imageViewCreateInfo = {
-			.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
-			.image = swapchainImages[i],
-			.viewType = VK_IMAGE_VIEW_TYPE_2D,
-			.format = surfaceFormat.format,
-			.components = {VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY},
-			.subresourceRange = {.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .baseMipLevel = 0, .levelCount = 1, .baseArrayLayer = 0, .layerCount = 1}
-		};
-		if (vkCreateImageView(device, &imageViewCreateInfo, nullptr, &swapchainImageViews[i]) != VK_SUCCESS) {
+		if (!create_image_view(swapchainImageViews[i], swapchainImages[i], surfaceFormat.format)) {
 			std::cerr << "Failed to create Swapchain image view\n";
 			return false;
 		}
@@ -613,7 +606,7 @@ bool Application::command_pool_init() {
 	return true;
 }
 bool Application::texture_image_init() {
-	// staging buffer// load texture image
+	// load texture image
 	int texWidth, texHeight, texChannels;
 	stbi_uc *pixels = stbi_load("assets/textures/Placeholder.jpg", &texWidth, &texHeight, &texChannels, STBI_rgb_alpha);
 	VkDeviceSize imageSize = texWidth * texHeight * 4;
@@ -622,6 +615,7 @@ bool Application::texture_image_init() {
 		return false;
 	}
 
+	// staging buffer
 	VkBuffer stagingBuffer = VK_NULL_HANDLE;
 	VkDeviceMemory stagingBufferMemory = VK_NULL_HANDLE;
 	if (!create_buffer(stagingBuffer, stagingBufferMemory, imageSize, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)) {
@@ -647,7 +641,33 @@ bool Application::texture_image_init() {
 		return false;
 	}
 
+	VkCommandBuffer commandCopyBuffer = VK_NULL_HANDLE;
+	if (!begin_single_command(commandCopyBuffer)) {
+		std::cerr << "Failed to begin copy buffer to texture image command buffer";
+		vkDestroyBuffer(device, stagingBuffer, nullptr);
+		vkFreeMemory(device, stagingBufferMemory, nullptr);
+		return false;
+	}
+	transition_image_layout(commandCopyBuffer, textureImage, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 0, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_NONE, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_IMAGE_ASPECT_COLOR_BIT);
+	copy_buffer_to_image(commandCopyBuffer, stagingBuffer, textureImage, texWidth, texHeight);
+	transition_image_layout(commandCopyBuffer, textureImage, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_ACCESS_2_SHADER_READ_BIT, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_IMAGE_ASPECT_COLOR_BIT);
+	if (!end_single_command(commandCopyBuffer)) {
+		std::cerr << "Failed to end copy buffer to texture image command buffer\n";
+		vkDestroyBuffer(device, stagingBuffer, nullptr);
+		vkFreeMemory(device, stagingBufferMemory, nullptr);
+		return false;
+	}
+	vkDestroyBuffer(device, stagingBuffer, nullptr);
+	vkFreeMemory(device, stagingBufferMemory, nullptr);
+
 	std::cout << "Texture image loaded successfully\n";
+	return true;
+}
+bool Application::texture_image_view_init() {
+	if (!create_image_view(textureImageView, textureImage, surfaceFormat.format)) {
+		std::cout << "Failed to create texture image view\n";
+		return false;
+	}
 	return true;
 }
 bool Application::vertex_buffer_init() {
@@ -1361,7 +1381,7 @@ bool Application::end_single_command(VkCommandBuffer &commandBuffer) {
 	vkFreeCommandBuffers(device, commandPool, 1, &commandBuffer);
 	return true;
 }
-bool Application::copy_buffer_to_image(VkCommandBuffer &commandBuffer, VkBuffer &buffer, VkImage &image, uint32_t width, uint32_t height) {
+void Application::copy_buffer_to_image(VkCommandBuffer &commandBuffer, VkBuffer &buffer, VkImage &image, uint32_t width, uint32_t height) {
 	VkBufferImageCopy region = {
 		.bufferOffset = 0,
 		.bufferRowLength = 0,
@@ -1371,4 +1391,16 @@ bool Application::copy_buffer_to_image(VkCommandBuffer &commandBuffer, VkBuffer 
 		.imageExtent = {width, height, 1}
 	};
 	vkCmdCopyBufferToImage(commandBuffer, buffer, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
+}
+bool Application::create_image_view(VkImageView &imageView, VkImage &image, VkFormat format) {
+	VkImageViewCreateInfo createInfo = {
+		.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
+		.image = image,
+		.viewType = VK_IMAGE_VIEW_TYPE_2D,
+		.format = format,
+		.components = {VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY},
+		.subresourceRange = {.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .baseMipLevel = 0, .levelCount = 1, .baseArrayLayer = 0, .layerCount = 1}
+	};
+	if (vkCreateImageView(device, &createInfo, nullptr, &imageView) != VK_SUCCESS) return false;
+	return true;
 }
