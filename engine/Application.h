@@ -150,10 +150,19 @@ private:
 		VkPipelineStageFlags2 srcStageMask, VkPipelineStageFlags2 dstStageMask,
 		VkImageAspectFlags aspectMask
 	);
-	bool create_buffer(VkBuffer &buffer, VkDeviceMemory &bufferMemory, VkDeviceSize size, VkBufferUsageFlags usage, VkMemoryPropertyFlags properties);
+	bool create_buffer(
+		VkBuffer &buffer, VkDeviceMemory &bufferMemory, VkDeviceSize size,
+		VkBufferUsageFlags usage, VkMemoryPropertyFlags properties
+	);
 	bool copy_buffer(VkBuffer &srcBuffer, VkBuffer &dstBuffer, VkDeviceSize size);
 	void update_uniform_buffer(uint32_t currentImage);
-	bool create_image(VkImage &image, VkDeviceMemory &imageMemory, uint32_t width, uint32_t height, VkFormat format, VkImageTiling tiling, VkImageUsageFlags usage, VkMemoryPropertyFlags properties);
+	bool create_image(
+		VkImage &image, VkDeviceMemory &imageMemory,
+		uint32_t width, uint32_t height,
+		VkFormat format, VkImageTiling tiling,
+		VkImageUsageFlags usage, VkMemoryPropertyFlags properties
+	);
 	bool begin_single_command(VkCommandBuffer &commandBuffer);
 	bool end_single_command(VkCommandBuffer &commandBuffer);
+	bool copy_buffer_to_image(VkCommandBuffer &commandBuffer, VkBuffer &buffer, VkImage &image, uint32_t width, uint32_t height);
 };

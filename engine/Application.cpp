@@ -613,7 +613,7 @@ bool Application::command_pool_init() {
 	return true;
 }
 bool Application::texture_image_init() {
-	// load texture image
+	// staging buffer// load texture image
 	int texWidth, texHeight, texChannels;
 	stbi_uc *pixels = stbi_load("assets/textures/Placeholder.jpg", &texWidth, &texHeight, &texChannels, STBI_rgb_alpha);
 	VkDeviceSize imageSize = texWidth * texHeight * 4;
@@ -621,7 +621,7 @@ bool Application::texture_image_init() {
 		std::cerr << "Failed to load texture image\n";
 		return false;
 	}
-	// staging buffer
+
 	VkBuffer stagingBuffer = VK_NULL_HANDLE;
 	VkDeviceMemory stagingBufferMemory = VK_NULL_HANDLE;
 	if (!create_buffer(stagingBuffer, stagingBufferMemory, imageSize, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)) {
@@ -1095,7 +1095,6 @@ void Application::clean_up() {
 	return;
 }
 
-
 // abstracted funtions
 uint32_t Application::find_memory_type(uint32_t typeFilter, VkMemoryPropertyFlags properties) {
 	VkPhysicalDeviceMemoryProperties memProperties{};
@@ -1141,7 +1140,8 @@ bool Application::shader_module_create(const char *filepath, VkShaderModule &sha
 }
 void Application::cleanup_swapchain() {
 	if (swapchainImageViews != nullptr) {
-		for (uint32_t i = 0; i < swapchainImageCount; i++) if (swapchainImageViews[i] != VK_NULL_HANDLE) vkDestroyImageView(device, swapchainImageViews[i], nullptr);
+		for (uint32_t i = 0; i < swapchainImageCount; i++)
+			if (swapchainImageViews[i] != VK_NULL_HANDLE) vkDestroyImageView(device, swapchainImageViews[i], nullptr);
 		delete[] swapchainImageViews;
 		swapchainImageViews = nullptr;
 	}
@@ -1185,7 +1185,10 @@ bool Application::recreate_swapchain() {
 	}
 	return true;
 }
-bool Application::create_buffer(VkBuffer &buffer, VkDeviceMemory &bufferMemory, VkDeviceSize size, VkBufferUsageFlags usage, VkMemoryPropertyFlags properties) {
+bool Application::create_buffer(
+	VkBuffer &buffer, VkDeviceMemory &bufferMemory, VkDeviceSize size,
+	VkBufferUsageFlags usage, VkMemoryPropertyFlags properties
+) {
 	// create buffer
 	VkBufferCreateInfo bufferInfo = {
 		.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
@@ -1257,7 +1260,12 @@ void Application::update_uniform_buffer(uint32_t currentImage) {
 	ubo.proj = glm::perspective(glm::radians(45.0f), static_cast<float>(swapchainExtent.width) / static_cast<float>(swapchainExtent.height), 0.1f, 10.0f);
 	memcpy(uniformBuffersMapped[currentImage], &ubo, sizeof(ubo));
 }
-bool Application::create_image(VkImage &image, VkDeviceMemory &imageMemory, uint32_t width, uint32_t height, VkFormat format, VkImageTiling tiling, VkImageUsageFlags usage, VkMemoryPropertyFlags properties) {
+bool Application::create_image(
+	VkImage &image, VkDeviceMemory &imageMemory,
+	uint32_t width, uint32_t height,
+	VkFormat format, VkImageTiling tiling,
+	VkImageUsageFlags usage, VkMemoryPropertyFlags properties
+) {
 	// create image
 	VkImageCreateInfo imageInfo = {
 		.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
@@ -1352,4 +1360,15 @@ bool Application::end_single_command(VkCommandBuffer &commandBuffer) {
 
 	vkFreeCommandBuffers(device, commandPool, 1, &commandBuffer);
 	return true;
+}
+bool Application::copy_buffer_to_image(VkCommandBuffer &commandBuffer, VkBuffer &buffer, VkImage &image, uint32_t width, uint32_t height) {
+	VkBufferImageCopy region = {
+		.bufferOffset = 0,
+		.bufferRowLength = 0,
+		.bufferImageHeight = 0,
+		.imageSubresource = {.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .mipLevel = 0, .baseArrayLayer = 0, .layerCount = 1},
+		.imageOffset = {0, 0, 0},
+		.imageExtent = {width, height, 1}
+	};
+	vkCmdCopyBufferToImage(commandBuffer, buffer, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
 }
