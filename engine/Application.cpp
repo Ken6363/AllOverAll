@@ -7,7 +7,7 @@ const std::vector<Vertex> vertices = {
     {{-0.5f, -0.5f, -0.5f}, {1.0f, 0.0f, 0.0f}},
     {{0.5f, -0.5f, -0.5f}, {0.0f, 1.0f, 0.0f}},
     {{0.5f, 0.5f, -0.5f}, {0.0f, 0.0f, 1.0f}},
-    {{-0.5f, 0.5f, -0.5f}, {1.0f, 1.0f, 1.0f}},
+    {{-0.5f, 0.5f, -0.5f}, {0.0f, 0.0f, 0.0f}},
 
 	{{-0.5f, -0.5f, 0.5f}, {0.0f, 0.0f, 1.0f}},
     {{0.5f, -0.5f, 0.5f}, {1.0f, 1.0f, 1.0f}},
@@ -642,6 +642,11 @@ bool Application::texture_image_init() {
 	vkUnmapMemory(device, stagingBufferMemory);
 	stbi_image_free(pixels);
 
+	if (!create_image(textureImage, textureImageMemory, texWidth, texHeight, VK_FORMAT_R8G8B8A8_SRGB, VK_IMAGE_TILING_OPTIMAL, VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)) {
+		std::cerr << "Failed to create texture image\n";
+		return false;
+	}
+
 	std::cout << "Texture image loaded successfully\n";
 	return true;
 }
@@ -850,8 +855,6 @@ bool Application::sync_objects_init() {
 	return true;
 }
 
-
-
 void Application::main_loop() {
 	running = true;
 	SDL_Event event;
@@ -956,10 +959,11 @@ bool Application::command_buffer_record(uint32_t imageIndex) {
 	}
 
 	// image layout transition to vk::ImageLayout::eColorAttachmentOptimal
-	transition_image_layout(commandBuffer, imageIndex,
+	transition_image_layout(commandBuffer, swapchainImages[imageIndex],
 		VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
 		0, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
-		VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT
+		VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+		VK_IMAGE_ASPECT_COLOR_BIT
 	);
 	
 	// rendering info setup
@@ -1020,10 +1024,11 @@ bool Application::command_buffer_record(uint32_t imageIndex) {
 	vkCmdEndRendering(commandBuffer);
 
 	// image layout transition to presentation layout
-	transition_image_layout(commandBuffer, imageIndex,
+	transition_image_layout(commandBuffer, swapchainImages[imageIndex],
 		VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
 		VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, 0,
-		VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_2_BOTTOM_OF_PIPE_BIT
+		VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_2_BOTTOM_OF_PIPE_BIT,
+		VK_IMAGE_ASPECT_COLOR_BIT
 	);
 
 	if (vkEndCommandBuffer(commandBuffer) != VK_SUCCESS) {
@@ -1033,10 +1038,11 @@ bool Application::command_buffer_record(uint32_t imageIndex) {
 	return true;
 }
 void Application::transition_image_layout(
-	VkCommandBuffer commandBuffer, uint32_t imageIndex,
+	VkCommandBuffer commandBuffer, VkImage image,
 	VkImageLayout oldLayout, VkImageLayout newLayout,
 	VkAccessFlags2 srcAccessMask, VkAccessFlags2 dstAccessMask,
-	VkPipelineStageFlags2 srcStageMask, VkPipelineStageFlags2 dstStageMask
+	VkPipelineStageFlags2 srcStageMask, VkPipelineStageFlags2 dstStageMask,
+	VkImageAspectFlags aspectMask
 ) {
 	VkImageMemoryBarrier2 barrier = {
 		.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
@@ -1048,8 +1054,8 @@ void Application::transition_image_layout(
 		.newLayout = newLayout,
 		.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
 		.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-		.image = swapchainImages[imageIndex],
-		.subresourceRange = {.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .baseMipLevel = 0, .levelCount = 1, .baseArrayLayer = 0, .layerCount = 1}
+		.image = image,
+		.subresourceRange = {.aspectMask = aspectMask, .baseMipLevel = 0, .levelCount = 1, .baseArrayLayer = 0, .layerCount = 1}
 	};
 	VkDependencyInfo dependencyInfo = {
 		.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
@@ -1204,12 +1210,12 @@ bool Application::create_buffer(VkBuffer &buffer, VkDeviceMemory &bufferMemory, 
 	}
 
 	// allocate memory
-	VkMemoryAllocateInfo memoryAllocateInfo = {
+	VkMemoryAllocateInfo allocInfo = {
 		.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,
 		.allocationSize  = memRequirements.size,
 		.memoryTypeIndex = memoryTypeIndex
 	};
-	if (vkAllocateMemory(device, &memoryAllocateInfo, nullptr, &bufferMemory) != VK_SUCCESS) {
+	if (vkAllocateMemory(device, &allocInfo, nullptr, &bufferMemory) != VK_SUCCESS) {
 		std::cerr << "Failed to allocate buffer memory\n";
 		return false;
 	}
@@ -1223,57 +1229,22 @@ bool Application::create_buffer(VkBuffer &buffer, VkDeviceMemory &bufferMemory, 
 	return true;
 }
 bool Application::copy_buffer(VkBuffer &srcBuffer, VkBuffer &dstBuffer, VkDeviceSize size) {
-	// allocate command copy buffer
-	VkCommandBufferAllocateInfo allocInfo = {
-		.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
-		.commandPool = commandPool,
-		.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY,
-		.commandBufferCount = 1
-	};
-	VkCommandBuffer commandCopyBuffer = VK_NULL_HANDLE;
-	if (vkAllocateCommandBuffers(device, &allocInfo, &commandCopyBuffer) != VK_SUCCESS) {
-		std::cout << "Failed to allocate command copy buffer\n";
-		return false;
-	}
 	// begin command buffer
-	VkCommandBufferBeginInfo beginInfo = {
-		.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
-		.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT
-	};
-	if (vkBeginCommandBuffer(commandCopyBuffer, &beginInfo) != VK_SUCCESS) {
-		std::cerr << "Failed to begin command copy buffer recording\n";
-		vkFreeCommandBuffers(device, commandPool, 1, &commandCopyBuffer);
+	VkCommandBuffer commandCopyBuffer = VK_NULL_HANDLE;
+	if (!begin_single_command(commandCopyBuffer)) {
+		std::cerr << "Failed to start command copy buffer\n";
 		return false;
 	}
+
 	// copy buffer
 	VkBufferCopy copyRegion = {.srcOffset = 0, .dstOffset = 0, .size = size};
 	vkCmdCopyBuffer(commandCopyBuffer, srcBuffer, dstBuffer, 1, &copyRegion);
 
 	// end command buffer
-	if (vkEndCommandBuffer(commandCopyBuffer) != VK_SUCCESS) {
-		std::cerr << "Failed to end command copy buffer recording\n";
-		vkFreeCommandBuffers(device, commandPool, 1, &commandCopyBuffer);
+	if (!end_single_command(commandCopyBuffer)) {
+		std::cerr << "Failed to end command copy buffer\n";
 		return false;
 	}
-
-	// submit command buffer
-	VkSubmitInfo submitInfo = {
-		.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
-		.commandBufferCount = 1,
-		.pCommandBuffers = &commandCopyBuffer
-	};
-	if (vkQueueSubmit(graphicsQueue, 1, &submitInfo, VK_NULL_HANDLE) != VK_SUCCESS) {
-		std::cerr << "Failed to submit buffer copy command\n";
-		vkFreeCommandBuffers(device, commandPool, 1, &commandCopyBuffer);
-		return false;
-	}
-	if (vkQueueWaitIdle(graphicsQueue) != VK_SUCCESS) {
-		std::cerr << "Failed to wait for graphics queue\n";
-		vkFreeCommandBuffers(device, commandPool, 1, &commandCopyBuffer);
-		return false;
-	}
-
-	vkFreeCommandBuffers(device, commandPool, 1, &commandCopyBuffer);
 	return true;
 }
 void Application::update_uniform_buffer(uint32_t currentImage) {
@@ -1286,6 +1257,99 @@ void Application::update_uniform_buffer(uint32_t currentImage) {
 	ubo.proj = glm::perspective(glm::radians(45.0f), static_cast<float>(swapchainExtent.width) / static_cast<float>(swapchainExtent.height), 0.1f, 10.0f);
 	memcpy(uniformBuffersMapped[currentImage], &ubo, sizeof(ubo));
 }
-bool Application::create_image(VkImage &image, VkDeviceMemory &deviceMemory, uint32_t width, uint32_t height, VkFormat format, VkImageTiling tiling, VkImageUsageFlags usage, VkMemoryPropertyFlags properties) {
-	
+bool Application::create_image(VkImage &image, VkDeviceMemory &imageMemory, uint32_t width, uint32_t height, VkFormat format, VkImageTiling tiling, VkImageUsageFlags usage, VkMemoryPropertyFlags properties) {
+	// create image
+	VkImageCreateInfo imageInfo = {
+		.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
+		.imageType = VK_IMAGE_TYPE_2D,
+		.format = format,
+		.extent = {width, height, 1},
+		.mipLevels = 1,
+		.arrayLayers = 1,
+		.samples = VK_SAMPLE_COUNT_1_BIT,
+		.tiling = tiling,
+		.usage = usage,
+		.sharingMode = VK_SHARING_MODE_EXCLUSIVE
+	};
+	if (vkCreateImage(device, &imageInfo, nullptr, &image) != VK_SUCCESS) return false;
+
+	// memory requirements
+	VkMemoryRequirements memRequirements{};
+	vkGetImageMemoryRequirements(device, image, &memRequirements);
+
+	// gets suitable memory type
+	uint32_t memoryTypeIndex = find_memory_type(memRequirements.memoryTypeBits, properties);
+	if (memoryTypeIndex == UINT32_MAX) {
+		std::cerr << "Failed to find suitable imge memory type\n";
+		return false;
+	}
+
+	// allocate memory
+	VkMemoryAllocateInfo allocInfo = {
+		.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,
+		.allocationSize  = memRequirements.size,
+		.memoryTypeIndex = memoryTypeIndex
+	};
+	if (vkAllocateMemory(device, &allocInfo, nullptr, &imageMemory) != VK_SUCCESS) {
+		std::cerr << "Failed to allocate image memory";
+		return false;
+	}
+	if (vkBindImageMemory(device, image, imageMemory, 0) != VK_SUCCESS) {
+		std::cerr << "Failed to bind image memory";
+		return false;
+	}
+
+	return true;
+}
+bool Application::begin_single_command(VkCommandBuffer &commandBuffer) {
+	// allocate command buffer
+	VkCommandBufferAllocateInfo allocInfo = {
+		.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
+		.commandPool = commandPool,
+		.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY,
+		.commandBufferCount = 1
+	};
+	if (vkAllocateCommandBuffers(device, &allocInfo, &commandBuffer) != VK_SUCCESS) {
+		std::cout << "Failed to allocate command buffer\n";
+		return false;
+	}
+	// begin command buffer
+	VkCommandBufferBeginInfo beginInfo = {
+		.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
+		.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT
+	};
+	if (vkBeginCommandBuffer(commandBuffer, &beginInfo) != VK_SUCCESS) {
+		std::cerr << "Failed to begin command buffer recording\n";
+		vkFreeCommandBuffers(device, commandPool, 1, &commandBuffer);
+		return false;
+	}
+	return true;
+}
+bool Application::end_single_command(VkCommandBuffer &commandBuffer) {
+	// end command buffer
+	if (vkEndCommandBuffer(commandBuffer) != VK_SUCCESS) {
+		std::cerr << "Failed to end command buffer recording\n";
+		vkFreeCommandBuffers(device, commandPool, 1, &commandBuffer);
+		return false;
+	}
+
+	// submit command buffer
+	VkSubmitInfo submitInfo = {
+		.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
+		.commandBufferCount = 1,
+		.pCommandBuffers = &commandBuffer
+	};
+	if (vkQueueSubmit(graphicsQueue, 1, &submitInfo, VK_NULL_HANDLE) != VK_SUCCESS) {
+		std::cerr << "Failed to submit buffer command\n";
+		vkFreeCommandBuffers(device, commandPool, 1, &commandBuffer);
+		return false;
+	}
+	if (vkQueueWaitIdle(graphicsQueue) != VK_SUCCESS) {
+		std::cerr << "Failed to wait for graphics queue\n";
+		vkFreeCommandBuffers(device, commandPool, 1, &commandBuffer);
+		return false;
+	}
+
+	vkFreeCommandBuffers(device, commandPool, 1, &commandBuffer);
+	return true;
 }

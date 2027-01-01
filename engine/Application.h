@@ -143,9 +143,17 @@ private:
 	uint32_t find_memory_type(uint32_t typeFilter, VkMemoryPropertyFlags properties);
 	bool recreate_swapchain();
 	void cleanup_swapchain();
-	void transition_image_layout(VkCommandBuffer commandBuffer, uint32_t imageIndex, VkImageLayout oldLayout, VkImageLayout newLayout, VkAccessFlags2 srcAccessMask, VkAccessFlags2 dstAccessMask, VkPipelineStageFlags2 srcStageMask, VkPipelineStageFlags2 dstStageMask);
+	void transition_image_layout(
+		VkCommandBuffer commandBuffer, VkImage image,
+		VkImageLayout oldLayout, VkImageLayout newLayout,
+		VkAccessFlags2 srcAccessMask, VkAccessFlags2 dstAccessMask,
+		VkPipelineStageFlags2 srcStageMask, VkPipelineStageFlags2 dstStageMask,
+		VkImageAspectFlags aspectMask
+	);
 	bool create_buffer(VkBuffer &buffer, VkDeviceMemory &bufferMemory, VkDeviceSize size, VkBufferUsageFlags usage, VkMemoryPropertyFlags properties);
 	bool copy_buffer(VkBuffer &srcBuffer, VkBuffer &dstBuffer, VkDeviceSize size);
 	void update_uniform_buffer(uint32_t currentImage);
 	bool create_image(VkImage &image, VkDeviceMemory &imageMemory, uint32_t width, uint32_t height, VkFormat format, VkImageTiling tiling, VkImageUsageFlags usage, VkMemoryPropertyFlags properties);
+	bool begin_single_command(VkCommandBuffer &commandBuffer);
+	bool end_single_command(VkCommandBuffer &commandBuffer);
 };
