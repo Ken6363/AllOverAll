@@ -16,6 +16,8 @@ find_package(glm CONFIG REQUIRED)
 
 find_program(SLANGC_EXECUTABLE NAMES slangc HINTS $ENV{VULKAN_SDK}/Bin REQUIRED)
 
+file(COPY ${CMAKE_SOURCE_DIR}/assets DESTINATION ${CMAKE_BINARY_DIR})
+
 function(add_slang_shader_target TARGET)
 	cmake_parse_arguments("SHADER" "" "" "SOURCES" ${ARGN})
 	
